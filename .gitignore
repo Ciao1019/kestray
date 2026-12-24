@@ -1,0 +1,40 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Logs
+*.log
+
+# Editors & IDEs
+.vscode/
+.idea/
+
+# Local Go and MyGo builds
+/.cache/
+/.mygo/
+/build/
+/dist/
+/kestray
+/kestray.exe
+*.sqlite*
+
+# Optional inference runtime and model assets
+/resources/*/llama/
+/resources/*/speech/
+/resources/*/ffmpeg/
+/resources/llama/
+/resources/models/
+*.gguf
+
+/resources/ThirdPartyNotices.txt
+
+# Local website and showcase film projects
+/website/
+/film/
+/film_capture_test.go

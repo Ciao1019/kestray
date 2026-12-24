@@ -1,0 +1,256 @@
+package main
+
+import (
+	"math"
+	"runtime"
+	"time"
+
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	popupWidth           = 600
+	popupWideWidth       = 780
+	popupRadius          = 22
+	popupHeaderHeight    = 36
+	popupInputHeight     = 52
+	popupFooterHeight    = 38
+	popupBarWindowHeight = popupHeaderHeight + popupInputHeight + popupFooterHeight + 2
+	popupBodyMaxHeight   = 408
+	popupExpandedHeight  = popupBarWindowHeight + popupBodyMaxHeight
+)
+
+// Size the *window* to the panel. A transparent stage around the card
+// would blur a rectangle of desktop outside its corners and eat clicks.
+func (a *client) positionPopup() {
+	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
+	width := popupWidth
+	if a.widePopup.Peek() {
+		width = popupWideWidth
+	}
+	w := min(width, d.Width)
+	top := max(0, min(int(float64(d.Height)*0.20), d.Height-popupExpandedHeight))
+	a.popupRoom.Set(d.Height - top)
+	h := popupBarWindowHeight
+	if a.popupHeight != nil {
+		h = int(math.Round(float64(a.popupHeight.Peek())))
+	}
+	a.popupWin.SetBounds(mygo.Rectangle{
+		X: d.X + (d.Width-w)/2, Y: d.Y + top, Width: w,
+		Height: min(d.Height-top, h),
+	})
+}
+
+// If the user drags the title bar, re-evaluate the available drawer space
+// on that display rather than growing off the bottom of it.
+func (a *client) updatePopupRoom() {
+	if !a.popupVisible.Peek() {
+		return
+	}
+	b := a.popupWin.Bounds()
+	d := mygo.Screen.DisplayNearestPoint(mygo.Point{X: b.X + b.Width/2, Y: b.Y + popupHeaderHeight/2}).WorkArea
+	a.popupRoom.Set(max(popupBarWindowHeight, d.Y+d.Height-b.Y))
+}
+
+func (a *client) toggleWidePopup() {
+	a.widePopup.Set(!a.widePopup.Peek())
+	if win := a.popupWin; win != nil {
+		b := win.Bounds()
+		center := b.X + b.Width/2
+		d := mygo.Screen.DisplayNearestPoint(mygo.Point{X: center, Y: b.Y}).WorkArea
+		b.Width = min(popupWidth, d.Width)
+		if a.widePopup.Peek() {
+			b.Width = min(popupWideWidth, d.Width)
+		}
+		b.X = max(d.X, min(center-b.Width/2, d.X+d.Width-b.Width))
+		win.SetBounds(b)
+	}
+	a.focusActiveInput()
+}
+
+// The input sharpens first. The section headings, rows and key hints
+// follow it lightly on a short 240 ms timeline without offscreen blur.
+func drawerReveal(clock *ui.Animated, delayMS float32) s.Attr {
+	progress := ui.NewMemo(func() float32 {
+		return ui.EaseInOut(min(1, max(0, (clock.Get()*240-delayMS)/130)))
+	})
+	return s.Of(s.Opacity(progress.Get),
+		s.Y(func() float32 { return (1 - progress.Get()) * 3 }))
+}
+
+func (a *client) popupDismissing() bool {
+	return a.popupFade != nil && a.popupFade.Target() == 0
+}
+
+func (a *client) dismissPopup() {
+	a.cancelPopupRun()
+	if a.popupWin == nil || a.popupFade == nil || a.popupCtx.Preferences().ReduceMotion {
+		a.hidePopup()
+		return
+	}
+	a.popupFade.Animate(0, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseInOut})
+}
+
+var (
+	// Lift the rim towards the two light-facing corners.
+	glassRim = ui.LinearGradient{Angle: 140, Stops: []ui.GradientStop{
+		{At: 0, Color: s.RGBA(255, 255, 255, .32)},
+		{At: .3, Color: s.RGBA(255, 255, 255, .09)},
+		{At: .7, Color: s.RGBA(255, 255, 255, .08)},
+		{At: 1, Color: s.RGBA(255, 255, 255, .28)},
+	}}
+	glassFallback = ui.LinearGradient{Angle: 125, Stops: []ui.GradientStop{
+		{At: 0, Color: s.Hex("#353B39")}, {At: .28, Color: s.Hex("#202423")},
+		{At: .65, Color: s.Hex("#333534")}, {At: 1, Color: s.Hex("#242827")},
+	}}
+)
+
+func popupMaterial(c *ui.Context) s.Attr {
+	vibrant := c.Vibrancy()
+	return s.Dynamic(func() s.Attr {
+		p := c.Preferences()
+		switch {
+		case p.HighContrast || p.ReduceTransparency:
+			return s.Background(qaSurface)
+		case !vibrant.Get():
+			return ui.GradientFill(glassFallback)
+		case runtime.GOOS == "darwin":
+			// NSVisualEffectView's HUD already tints the backdrop.
+			return s.Background(s.RGBA(17, 20, 19, .30))
+		default:
+			// Windows acrylic may be light even with a dark UI theme.
+			return s.Background(s.RGBA(19, 22, 21, .78))
+		}
+	})
+}
+
+// Keep the top edge fixed and let the measured drawer drive both the
+// clipping viewport and the native window. No guessed height per result.
+func (a *client) popupPanel(c *ui.Context) {
+	keepScrollFluid(c, c.Root())
+	room := func() int {
+		if a.desktop {
+			return a.popupRoom.Get()
+		}
+		return int(c.Size().Get().Height)
+	}
+	compact := func() bool { return c.Size().Get().Width < 520 }
+	composerHeight := func() float32 { return popupInputHeight }
+	base := func() float32 { return popupHeaderHeight + composerHeight() + popupFooterHeight + 2 }
+	bodyMax := func() float32 {
+		limit := float32(popupBodyMaxHeight)
+		if a.pickerOpen.Get() {
+			limit = 344
+		} else if a.inPeek() {
+			limit = 414
+		}
+		if a.widePopup.Get() {
+			limit += 112
+		}
+		return min(limit, max(0, float32(room())-base()))
+	}
+
+	fade := ui.NewAnimated(1, ui.Animation{Duration: 290 * time.Millisecond, Ease: ui.EaseOut})
+	a.popupFade = fade
+	ui.OnCleanup(func() { a.popupFade, a.popupHeight = nil, nil })
+	ui.Watch(a.shownSeq.Get, func(n, _ int) {
+		if n == 0 || c.Preferences().ReduceMotion {
+			fade.Jump(1)
+			return
+		}
+		fade.Jump(.01)
+		fade.Set(1)
+	})
+	ui.Watch(fade.Get, func(alpha, _ float32) {
+		if win := a.popupWin; win != nil && a.popupVisible.Peek() {
+			if alpha == 0 {
+				a.hidePopup()
+			} else {
+				win.SetOpacity(float64(alpha))
+			}
+		}
+	})
+
+	// All groups share the same clock. A second batch of hits or scrolling
+	// the list must not start the entrance sequence again.
+	drawer := ui.NewAnimated(0, ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.Linear})
+	ui.Watch(func() bool { return a.popupVisible.Get() && a.popupExpanded() }, func(open, _ bool) {
+		if open {
+			drawer.Jump(0)
+			drawer.Set(1)
+		}
+	})
+	height := ui.NewAnimated(ui.Untrack(base), ui.Animation{Duration: 160 * time.Millisecond, Ease: qaEase})
+	a.popupHeight = height
+	ui.Watch(func() int { return int(math.Round(float64(height.Get()))) }, func(h, _ int) {
+		if win := a.popupWin; win != nil && a.popupVisible.Peek() {
+			b := win.Bounds()
+			if b.Height != h {
+				b.Height = h
+				win.SetBounds(b)
+			}
+		}
+	})
+
+	ui.Column().Style(fill, s.Align(s.Center)).Children(func() {
+		ui.Column().Label("Kestray 搜索面板").Style(
+			s.Width(s.Fill), s.MaxWidth(func() float32 {
+				if a.widePopup.Get() {
+					return popupWideWidth
+				}
+				return popupWidth
+			}),
+			s.Height(height.Get), s.NoShrink(true), s.Radius(popupRadius),
+			s.BorderWidth(1), ui.BorderGradient(glassRim), s.Overflow(s.Clip),
+			popupMaterial(c),
+		).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true),
+				s.Y(func() float32 { return 4 * (1 - fade.Get()) }),
+			).Children(func() {
+				a.popupToolbar(compact)
+				ui.Show(a.inPeek, a.peekInputBar, func() { a.popupComposer(composerHeight, compact) })
+			})
+
+			ui.Column().Style(s.Width(s.Fill), flex, s.Height(0), s.Overflow(s.Clip)).Children(func() {
+				body := ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(bodyMax))
+				body.Children(func() {
+					ui.Show(a.popupExpanded, func() {
+						ui.Show(a.pickerOpen, func() {
+							a.pickerPanel(bodyMax)
+						}, func() {
+							ui.Show(a.inPeek, func() {
+								a.peekPanel(bodyMax)
+							}, func() {
+								ui.Show(func() bool { return len(a.hits.Get()) > 0 }, func() {
+									a.results(bodyMax, drawer)
+								}, a.popupEmpty)
+							})
+						})
+					})
+				})
+				size := body.Size()
+				ui.Watch(func() float32 {
+					if !a.popupExpanded() {
+						return base()
+					}
+					h := min(bodyMax(), size.Get().Height)
+					if h == 0 {
+						return height.Target()
+					}
+					return base() + h
+				}, func(target, _ float32) {
+					if !a.popupVisible.Peek() || a.inPeekPeek() {
+						height.Jump(target)
+					} else {
+						height.Set(target)
+					}
+				})
+			})
+			ui.Show(a.popupExpanded, func() {
+				ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), drawerReveal(drawer, 100)).Children(func() { a.popupFooter(compact) })
+			}, func() { a.popupIdleFooter(compact) })
+		})
+	})
+}
