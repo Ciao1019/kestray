@@ -39,6 +39,20 @@ fetch_verified() {
   fi
 }
 
+extract_zip() {
+  zip=$1
+  dest=$2
+  shift 2
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -j -qo "$zip" "$@" -d "$dest"
+  elif command -v 7z >/dev/null 2>&1; then
+    7z e -y "-o$dest" "$zip" "$@" >/dev/null
+  else
+    echo "neither unzip nor 7z is available" >&2
+    exit 1
+  fi
+}
+
 cache_runtime=.cache/runtime
 cache_speech=.cache/speech
 mkdir -p "$cache_runtime" "$cache_speech"
@@ -147,17 +161,15 @@ case "$target" in
     fetch_verified "$cache_runtime/llama-b13435-bin-win-cpu-x64.zip" \
       370cb8d2d0c1735a5fb83eec6d4a6916f39566b9fbb864baee9f0d409b47189c \
       https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-win-cpu-x64.zip
-    unzip -o -q "$cache_runtime/llama-b13435-bin-win-cpu-x64.zip" \
-      'ggml*.dll' 'llama-server*' llama.dll llama-common.dll mtmd.dll libomp.dll LICENSE-LLVM-OpenMP \
-      -d "$llama_dir"
+    extract_zip "$cache_runtime/llama-b13435-bin-win-cpu-x64.zip" "$llama_dir" \
+      'ggml*.dll' 'llama-server*' llama.dll llama-common.dll mtmd.dll libomp.dll LICENSE-LLVM-OpenMP
     cp scripts/licenses/llama.cpp.txt "$llama_dir/LICENSE"
 
     fetch_verified "$cache_speech/whisper-bin-x64.zip" \
       49dcc16de826f20bd53d44f947a1ae49dfa81f86cad67a64d80820cb192d674a \
       https://github.com/ggml-org/whisper.cpp/releases/download/v1.9.2/whisper-bin-x64.zip
-    unzip -j -qo "$cache_speech/whisper-bin-x64.zip" \
-      'Release/whisper-cli.exe' 'Release/whisper.dll' 'Release/ggml*.dll' \
-      -d "$speech_dir"
+    extract_zip "$cache_speech/whisper-bin-x64.zip" "$speech_dir" \
+      'Release/whisper-cli.exe' 'Release/whisper.dll' 'Release/ggml*.dll'
     ;;
 esac
 
