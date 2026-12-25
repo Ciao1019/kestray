@@ -2,7 +2,6 @@ package main
 
 import (
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -42,13 +41,13 @@ var (
 		s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.045)},
 		s.BoxShadow{Y: 2, Blur: 6, Spread: -3, Color: s.RGBA(0, 0, 0, 0.055)},
 	)
-	stEase = &ui.Transition{Animation: ui.Animation{Duration: 140 * time.Millisecond, Ease: qaEase}}
 
 	stButton = s.Of(
 		s.Height(28), s.Padding(0, 11), s.Radius(7), s.NoShrink(true), s.Gap(6),
 		s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(stInk),
 		s.Background(stButtonBg), s.BorderWidth(1), s.BorderColor(stButtonEdge), stButtonShadow,
 		s.Hover(s.Background(stButtonHover)), s.Pressed(s.Background(stButtonPress)),
+		ui.Animate(stEase),
 	)
 	stPrimary = s.Of(
 		stButton, s.TextColor(s.Palette.AccentText),
@@ -59,6 +58,7 @@ var (
 		s.Height(26), s.Padding(0, 6), s.BorderWidth(0), s.Radius(6), s.NoShrink(true),
 		s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(stSub), s.Background(s.Transparent),
 		s.Hover(s.Background(stHover), s.TextColor(stInk)), s.Pressed(s.Background(stFillHover)),
+		ui.Animate(stEase),
 	)
 	stTitle   = s.Of(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(stInk))
 	stDetail  = s.Of(s.FontSize(13), s.LineHeight(1.4), s.TextColor(stMuted))
@@ -66,6 +66,17 @@ var (
 	stSection = s.Of(s.FontSize(19), s.FontWeight(s.Semibold), s.LetterSpacing(-0.45), s.TextColor(stHeading))
 	stBar     = s.Of(s.Height(4), s.Radius(2), s.Background(stTrack), s.TextColor(stGreen))
 )
+
+// progressBar shows a fraction that eases to its new value instead of
+// jumping there, and the bar of unknown length while it is unknown.
+func progressBar(fraction func() float64, label string) {
+	eased := ui.Spring(func() float32 { return float32(max(0, fraction())) }, motionDrift)
+	ui.Show(func() bool { return fraction() >= 0 }, func() {
+		ui.ProgressBar(func() float64 { return float64(eased.Get()) }).Label(label).Style(stBar)
+	}, func() {
+		ui.ProgressBar(-1).Label(label).Style(stBar)
+	})
+}
 
 func settingIcon(icon *ui.SVG, size float32) {
 	ui.Icon(icon).Style(s.FontSize(size), s.TextColor(stIcon), s.NoShrink(true))

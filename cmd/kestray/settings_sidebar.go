@@ -2,14 +2,14 @@ package main
 
 import (
 	"fmt"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 var navControl = s.Of(s.Width(28), s.Height(28), s.Radius(7), s.TextColor(stFaint),
-	s.Hover(s.Background(stHover), s.TextColor(stInk)), s.Pressed(s.Background(stFillHover)))
+	s.Hover(s.Background(stHover), s.TextColor(stInk)), s.Pressed(s.Background(stFillHover)),
+	ui.Animate(stEase))
 
 func navRow() s.Attr {
 	c := ui.Current()
@@ -78,7 +78,7 @@ func newSettingsSidebar(c *ui.Context) *settingsSidebar {
 		return sidebarRail
 	}
 	side.width = ui.NewAnimated(ui.Untrack(target), ui.Animation{
-		Duration: 260 * time.Millisecond, Ease: ui.CubicBezier(.32, 0, .18, 1),
+		Duration: motionResize, Ease: motionEase,
 	})
 	ui.Watch(side.narrow, func(bool, bool) { side.overlay.Set(false) })
 	ui.Watch(target, func(width, _ float32) { side.width.Set(width) })
@@ -270,12 +270,15 @@ func (a *client) sidebarProgress() {
 			ui.Row().Style(navRow(), s.Gap(10), s.Padding(0, 9, 0, 7)).Role(ui.RoleGroup).Tooltip(func() string { return progress().description() }).Children(func() {
 				ring := ui.Box().Style(s.Width(16), s.Height(16), s.Rotate(-90))
 				var current stageProgress
+				// The arc creeps to a new share rather than jumping there.
+				shown := ui.Spring(func() float32 { return progress().fraction() }, motionDrift)
 				ui.Watch(progress, func(v, _ stageProgress) { current = v; ring.Repaint() })
+				ui.Watch(shown.Get, func(float32, float32) { ring.Repaint() })
 				ring.Draw(func(p *ui.Painter, r ui.Rect) {
 					var circle ui.Path
 					circle.Circle(r.X+r.W/2, r.Y+r.H/2, 6)
 					p.StrokePath(&circle, 2, stIcon.Alpha(0.11))
-					if n := current.fraction(); n > 0 {
+					if n := shown.Peek(); n > 0 {
 						tint := stGreen
 						if current.useOrange() {
 							tint = stOrange

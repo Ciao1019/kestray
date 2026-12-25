@@ -288,6 +288,7 @@ func (a *client) togglePicker() {
 		}
 	}
 	a.pickerActive.Set(idx)
+	a.peekBack = false
 	a.pickerOpen.Set(true)
 	a.focusActiveInput()
 }
@@ -637,10 +638,16 @@ func (a *client) popupView() {
 
 func (a *client) pickerPanel(maxH func() float32) {
 	groups := a.pickerGroups()
+	// Both enter and exit sit on the root of the panel: tiles inside a
+	// freshly built grid do not run Enter, and cannot hold an Exit after
+	// the ScrollView is gone.
 	ui.ScrollView().Style(
 		s.Width(s.Fill),
 		s.MaxHeight(maxH),
 		s.Padding(2, 0, 12, 0),
+		s.Enter(s.Opacity(0.01), s.Y(4)),
+		s.Exit(s.Opacity(0)),
+		ui.Animate(motionIn),
 	).KeepFocus().Children(func() {
 		offset := 0
 		for gi, group := range groups {
@@ -697,13 +704,7 @@ func (a *client) pickerPanel(maxH func() float32) {
 								s.Hover(s.Background(qaRowHover)),
 								s.When(checked, s.Background(qaChipBg)),
 								s.When(focused, s.BorderColor(qaSubtle)),
-								s.Enter(s.Opacity(0.01), s.Y(4)),
-								ui.Animate(&ui.Transition{
-									Animation: ui.Animation{
-										Duration: 220 * time.Millisecond,
-										Ease:     qaEase,
-									},
-								}),
+								ui.Animate(stEase),
 							).
 							OnHover(func(in bool) {
 								if in {
@@ -755,6 +756,9 @@ func (a *client) popupEmpty() {
 		s.Justify(s.Center),
 		s.Padding(28, 20),
 		s.Gap(8),
+		s.Enter(s.Opacity(0.01)),
+		s.Exit(s.Opacity(0)),
+		ui.Animate(motionInAfter),
 	).Children(func() {
 		ui.Text(func() string {
 			if a.searching.Get() {
@@ -835,7 +839,8 @@ func (a *client) ranStatus() {
 		ui.Row().Style(
 			s.Align(s.Center), s.Gap(8), s.MinWidth(0), s.Shrink(1),
 			s.Enter(s.Opacity(0.01), s.Blur(6), s.X(-4)),
-			ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 320 * time.Millisecond, Ease: qaEase}}),
+			s.Exit(s.Opacity(0)),
+			ui.Animate(motionIn),
 		).Children(func() {
 			ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.NoShrink(true), s.Background(qaRanDot))
 			ui.Text(msg).Style(s.FontSize(12), s.TextColor(qaRanText), s.SingleLine(true), s.MinWidth(0))

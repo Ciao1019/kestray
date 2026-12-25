@@ -181,7 +181,7 @@ func (a *client) move(delta int) {
 	}
 	a.chosen.Set(hits[i].ID)
 	if a.list != nil {
-		a.list.ScrollTo(i, 0, ui.Animation{Duration: 140 * time.Millisecond, Ease: qaEase})
+		a.list.ScrollTo(i, 0, ui.Animation{Duration: motionPress, Ease: motionEase})
 	}
 }
 

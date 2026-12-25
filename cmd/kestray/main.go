@@ -228,6 +228,7 @@ type client struct {
 	openAtLogin                            *ui.Signal[bool]
 	input, peekInput                       *ui.TextInputElement
 	list                                   *ui.ListElement[search.Hit, int64]
+	listScroll                             *ui.ScrollState
 	cancelTask, cancelSearch               context.CancelFunc
 	cancelTimer                            func()
 	openFile                               func(string) error
@@ -394,6 +395,7 @@ func (a *client) hidePopup() {
 	a.keepPopupOpenUntil = time.Time{}
 	a.pickerOpen.Set(false)
 	a.closePeek()
+	a.peekBack = false
 	a.clearSearch()
 	if strings.TrimSpace(a.query.Peek()) == "" && a.kind.Peek() == "" {
 		a.browsingRecent.Set(false)

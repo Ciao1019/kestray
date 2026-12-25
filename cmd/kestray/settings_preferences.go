@@ -28,6 +28,7 @@ func (a *client) launcherPage() {
 						s.Width(s.Fill), s.Height(46), s.Padding(0, 8),
 						s.BorderWidth(0), s.Radius(6), s.Background(s.Transparent),
 						s.Hover(s.Background(stHover)),
+						ui.Animate(stEase),
 					).OnChange(func() { a.applyShortcut(preset.acc, true) })
 					row.Children(func() {
 						keycaps(splitShortcutTokens(label)...)
@@ -135,7 +136,7 @@ func (a *client) aiPage(c *ui.Context) {
 		})
 		ui.Show(func() bool {
 			return a.loading.Get() != "" && (a.downloaded.Get() >= 0 || !c.Preferences().ReduceMotion)
-		}, func() { ui.ProgressBar(a.fraction).Label("模型准备进度").Style(stBar) })
+		}, func() { progressBar(a.fraction, "模型准备进度") })
 	})
 
 	ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {

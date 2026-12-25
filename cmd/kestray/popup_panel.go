@@ -73,8 +73,9 @@ func (a *client) toggleWidePopup() {
 // The input sharpens first. The section headings, rows and key hints
 // follow it lightly on a short 240 ms timeline without offscreen blur.
 func drawerReveal(clock *ui.Animated, delayMS float32) s.Attr {
+	const ramp = 130
 	progress := ui.NewMemo(func() float32 {
-		return ui.EaseInOut(min(1, max(0, (clock.Get()*240-delayMS)/130)))
+		return ui.EaseInOut(min(1, max(0, (clock.Get()*float32(motionEnter/time.Millisecond)-delayMS)/ramp)))
 	})
 	return s.Of(s.Opacity(progress.Get),
 		s.Y(func() float32 { return (1 - progress.Get()) * 3 }))
@@ -90,7 +91,7 @@ func (a *client) dismissPopup() {
 		a.hidePopup()
 		return
 	}
-	a.popupFade.Animate(0, ui.Animation{Duration: 220 * time.Millisecond, Ease: ui.EaseInOut})
+	a.popupFade.Animate(0, ui.Animation{Duration: motionExit, Ease: ui.EaseInOut})
 }
 
 var (
@@ -152,9 +153,10 @@ func (a *client) popupPanel(c *ui.Context) {
 		return min(limit, max(0, float32(room())-base()))
 	}
 
-	fade := ui.NewAnimated(1, ui.Animation{Duration: 290 * time.Millisecond, Ease: ui.EaseOut})
+	fade := ui.NewAnimated(1, ui.Animation{Duration: motionWindow, Ease: ui.EaseOut})
 	a.popupFade = fade
-	ui.OnCleanup(func() { a.popupFade, a.popupHeight = nil, nil })
+	a.listScroll = ui.NewScrollState()
+	ui.OnCleanup(func() { a.popupFade, a.popupHeight, a.listScroll = nil, nil, nil })
 	ui.Watch(a.shownSeq.Get, func(n, _ int) {
 		if n == 0 || c.Preferences().ReduceMotion {
 			fade.Jump(1)
@@ -175,14 +177,14 @@ func (a *client) popupPanel(c *ui.Context) {
 
 	// All groups share the same clock. A second batch of hits or scrolling
 	// the list must not start the entrance sequence again.
-	drawer := ui.NewAnimated(0, ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.Linear})
+	drawer := ui.NewAnimated(0, ui.Animation{Duration: motionEnter, Ease: ui.Linear})
 	ui.Watch(func() bool { return a.popupVisible.Get() && a.popupExpanded() }, func(open, _ bool) {
 		if open {
 			drawer.Jump(0)
 			drawer.Set(1)
 		}
 	})
-	height := ui.NewAnimated(ui.Untrack(base), ui.Animation{Duration: 160 * time.Millisecond, Ease: qaEase})
+	height := ui.NewAnimated(ui.Untrack(base), ui.Animation{Duration: motionResize, Ease: motionEase})
 	a.popupHeight = height
 	ui.Watch(func() int { return int(math.Round(float64(height.Get()))) }, func(h, _ int) {
 		if win := a.popupWin; win != nil && a.popupVisible.Peek() {

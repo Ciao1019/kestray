@@ -227,7 +227,7 @@ func (a *client) ovChartCard(c *ui.Context) {
 			ui.Show(func() bool {
 				return (a.working() || a.loading.Get() != "") && (a.fraction() >= 0 || !c.Preferences().ReduceMotion)
 			}, func() {
-				ui.ProgressBar(a.fraction).Label("本机索引总体进度").Style(stBar)
+				progressBar(a.fraction, "本机索引总体进度")
 			})
 			ui.Show(func() bool { return a.failed.Get() > 0 || a.denied.Get() > 0 }, func() {
 				ui.Text(func() string {
@@ -252,6 +252,7 @@ func (a *client) ovChartCard(c *ui.Context) {
 									s.Background(ovSubtleBg), s.BorderWidth(1), s.BorderColor(stHair),
 									s.When(func() bool { return hovered.Get() >= 0 && hovered.Get() != idx }, s.Opacity(0.42)),
 									s.When(func() bool { return hovered.Get() == idx }, s.BorderColor(ovStageColor(idx).Alpha(0.55))),
+									ui.Animate(stEase),
 								).OnHover(func(in bool) {
 									if in {
 										hovered.Set(idx)
@@ -372,8 +373,20 @@ func (a *client) ovPixelBar(hovered *ui.Signal[int], compact func() bool) {
 		img     *image.NRGBA
 		bmp     *ui.Bitmap
 	)
+	// Each stage's share creeps to its new value instead of jumping there,
+	// so the dithered edge moves across the dots rather than teleporting.
+	eased := make([]*ui.Animated, len(indexStages))
+	for i := range eased {
+		idx := i
+		eased[i] = ui.Spring(func() float32 { return indexStages[idx].progress(a).fraction() }, motionDrift)
+	}
 	ui.Effect(func() {
 		snap = a.ovCaptureStageSnaps()
+		for i := range snap {
+			if i < len(eased) {
+				snap[i].frac = eased[i].Get()
+			}
+		}
 		hoveredSnap = hovered.Get()
 		box.Repaint()
 	})

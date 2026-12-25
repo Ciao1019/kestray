@@ -145,8 +145,13 @@ func hitRowY(hits []search.Hit, id int64) (float32, bool) {
 
 func (a *client) results(maxH func() float32, drawer *ui.Animated) {
 	c := ui.Current()
-	scroll := ui.NewScrollState()
-	pillY := ui.NewAnimated(0, ui.Animation{Duration: 140 * time.Millisecond, Ease: qaEase})
+	scroll := a.listScroll
+	if scroll == nil {
+		scroll = ui.NewScrollState()
+	}
+	// A spring keeps its speed when the selection changes on the way, so
+	// a fast pointer does not restart the move from rest each time.
+	pillY := ui.NewAnimated(0, ui.Animation{Spring: motionSpring})
 	pillShown := ui.NewSignal(false)
 	type pillTarget struct {
 		y  float32
@@ -168,7 +173,19 @@ func (a *client) results(maxH func() float32, drawer *ui.Animated) {
 		pillShown.Set(true)
 	})
 
-	ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
+	// Returning from preview fades the list in right away behind the
+	// flying tile; returning from the filter panel still waits for it to
+	// finish leaving.
+	fromPeek := a.peekBack
+	a.peekBack = false
+	enter := motionInAfter
+	if fromPeek {
+		enter = motionIn
+	}
+	ui.Column().Style(
+		s.Width(s.Fill), s.MinHeight(0), s.Overflow(s.Clip),
+		s.Enter(s.Opacity(0.01)), ui.Animate(enter),
+	).Children(func() {
 		ui.Show(pillShown, func() {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Top(0), s.Left(listPadX), s.Right(listPadX),
@@ -184,7 +201,7 @@ func (a *client) results(maxH func() float32, drawer *ui.Animated) {
 			RowLabel(func(h search.Hit) string { return h.Name() + " · " + h.Location() }).
 			EstimatedRowHeight(resultRowH + resultRowMarginY*2).
 			KeepOffset(true).
-			MoveAnimation(ui.Animation{Duration: 150 * time.Millisecond, Ease: qaEase}).
+			MoveAnimation(ui.Animation{Duration: motionPress, Ease: motionEase}).
 			RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent)))
 		a.list.KeepFocus().TabStop(false).TrackScroll(scroll)
 		a.list.Style(
@@ -344,29 +361,56 @@ func (a *client) rowTitle(c *ui.Context, name string) []ui.Span {
 	return spans
 }
 
-// rowTile draws the reference's pastel icon square. While the row runs, the
-// glyph gives way to a turning arc.
-func (a *client) rowTile(h search.Hit, running func() bool) {
+// peekMatch names the tile of a hit in the list and in its preview, so
+// that the one flies into the other as the preview opens and closes.
+type peekMatch struct{ id int64 }
+
+// hitTileStyle is the pastel square a hit shows in the list and in its
+// preview.
+func hitTileStyle(h search.Hit) s.Attr {
 	t := tileFor(h.Kind)
-	isApp := h.Kind == search.App && h.Path != ""
 	tile := s.Of(
 		s.Width(30), s.Height(30), s.Radius(8), s.NoShrink(true),
 		s.Align(s.Center), s.Justify(s.Center),
 	)
 	switch {
 	case t.fill != nil:
-		tile = s.Of(tile, ui.GradientFill(t.fill))
-	case !isApp:
-		tile = s.Of(tile, s.Background(t.bg))
+		return s.Of(tile, ui.GradientFill(t.fill))
+	case h.Kind != search.App || h.Path == "":
+		return s.Of(tile, s.Background(t.bg))
 	}
-	swap := ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 220 * time.Millisecond, Ease: qaEase}})
-	ui.Box().Style(tile).Children(func() {
-		glyph := func() {
-			ui.Icon(kindGlyph(h.Kind)).Style(
-				s.FontSize(16), s.TextColor(t.fg),
-				s.Enter(s.Opacity(0.01), s.Scale(0.6)), swap,
-			)
+	return tile
+}
+
+// hitTileGlyph draws what a hit's tile shows at rest: the icon of an app
+// once it is loaded, its glyph until then. extra styles the glyph, as the
+// pop it makes when a running row comes back to rest.
+func (a *client) hitTileGlyph(h search.Hit, extra ...s.Attr) {
+	t := tileFor(h.Kind)
+	glyph := func() {
+		style := []s.Attr{s.FontSize(16), s.TextColor(t.fg), s.NoShrink(true)}
+		ui.Icon(kindGlyph(h.Kind)).Style(append(style, extra...)...)
+	}
+	if h.Kind != search.App || h.Path == "" {
+		glyph()
+		return
+	}
+	sig := a.appIconSignal(h.Path)
+	ui.DynamicOn(sig.Get, func(bmp *ui.Bitmap) {
+		if bmp == nil {
+			glyph()
+			return
 		}
+		ui.Image(bmp).Fit(ui.Contain).Style(s.Width(30), s.Height(30), s.NoShrink(true))
+	})
+}
+
+// rowTile draws the reference's pastel icon square. While the row runs, the
+// glyph gives way to a turning arc.
+func (a *client) rowTile(h search.Hit, running func() bool) {
+	t := tileFor(h.Kind)
+	swap := ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionEnter, Ease: motionEase}})
+	ui.Box().Style(hitTileStyle(h), ui.Animate(flyMatch(h.ID))).Children(func() {
 		ui.Show(running, func() {
 			spin := ui.Loop(800*time.Millisecond, ui.Linear)
 			ui.Icon(spinnerArc).Style(
@@ -375,18 +419,7 @@ func (a *client) rowTile(h search.Hit, running func() bool) {
 				s.Enter(s.Opacity(0.01), s.Scale(0.6)), swap,
 			)
 		}, func() {
-			if !isApp {
-				glyph()
-				return
-			}
-			sig := a.appIconSignal(h.Path)
-			ui.DynamicOn(sig.Get, func(bmp *ui.Bitmap) {
-				if bmp == nil {
-					glyph()
-					return
-				}
-				ui.Image(bmp).Fit(ui.Contain).Style(s.Width(30), s.Height(30), s.NoShrink(true))
-			})
+			a.hitTileGlyph(h, s.Enter(s.Opacity(0.01), s.Scale(0.6)), swap)
 		})
 	})
 }
@@ -421,6 +454,8 @@ func semanticBadge() {
 func (a *client) scrollListToTop() {
 	if a.list != nil {
 		a.list.ScrollTo(0, s.Start)
+	} else if a.listScroll != nil {
+		a.listScroll.ScrollTo(0, 0)
 	}
 }
 
@@ -466,10 +501,16 @@ func (a *client) row(h search.Hit, r ui.ListRow, drawer *ui.Animated) {
 			s.Cursor(s.CursorDefault),
 			s.Background(s.Transparent),
 		)
+		down := ui.NewSignal(false)
 		row.KeepFocus().Tooltip(h.Name())
 		row.OnHover(func(in bool) {
-			if in && a.chosen.Peek() != h.ID {
-				a.chosen.Set(h.ID)
+			if in {
+				if a.chosen.Peek() != h.ID {
+					a.chosen.Set(h.ID)
+				}
+			} else {
+				// A drag that takes the pointer away never releases the row.
+				down.Set(false)
 			}
 		})
 		var pressX, pressY float32
@@ -482,8 +523,10 @@ func (a *client) row(h search.Hit, r ui.ListRow, drawer *ui.Animated) {
 			case ui.InputPointerDown:
 				pressed = true
 				pressX, pressY = ev.X, ev.Y
+				down.Set(true)
 				a.chosen.Set(h.ID)
 			case ui.InputPointerUp:
+				down.Set(false)
 				if !pressed {
 					return
 				}
@@ -498,41 +541,49 @@ func (a *client) row(h search.Hit, r ui.ListRow, drawer *ui.Animated) {
 		a.attachFileDrag(row, h)
 
 		row.Children(func() {
-			a.rowTile(h, running)
+			// The press feedback sits on a wrapper of its own: a transition
+			// on the row would animate the reveal's opacity and pose too,
+			// which change every frame.
+			ui.Row().Style(flex, s.Align(s.Center), s.Gap(10),
+				s.When(down.Get, s.Scale(0.975), s.Opacity(0.82)), ui.Animate(stEase),
+			).PassThrough(true).Children(func() {
+				a.rowTile(h, running)
 
-			// Title, then the detail in grey, as "Export tokens  tokens.css".
-			ui.Row().Style(s.Align(s.Center), s.Gap(8), flex, s.Width(0)).Children(func() {
-				if h.Kind == search.Calc {
-					ui.Text(h.Name()).Style(s.SingleLine(true), s.MinWidth(0), titleFont, s.TextColor(qaText)).PassThrough(true)
-				} else {
-					ui.Spans(func() []ui.Span { return a.rowTitle(c, h.Name()) }).
-						Style(s.SingleLine(true), s.MinWidth(0), titleFont, s.TextColor(qaText)).
-						PassThrough(true)
-				}
+				// Title, then the detail in grey, as "Export tokens  tokens.css".
+				ui.Row().Style(s.Align(s.Center), s.Gap(8), flex, s.Width(0)).Children(func() {
+					if h.Kind == search.Calc {
+						ui.Text(h.Name()).Style(s.SingleLine(true), s.MinWidth(0), titleFont, s.TextColor(qaText)).PassThrough(true)
+					} else {
+						ui.Spans(func() []ui.Span { return a.rowTitle(c, h.Name()) }).
+							Style(s.SingleLine(true), s.MinWidth(0), titleFont, s.TextColor(qaText)).
+							PassThrough(true)
+					}
 
-				if h.Subtitle != "" || h.Source != "name" || h.Path != "" {
-					ui.Text(func() string { return a.rowDetailText(h) }).
-						Style(
-							s.FontSize(12.5), s.TextColor(qaMuted),
-							s.When(selected, s.TextColor(qaSubtle)),
-							s.SingleLine(true), s.MinWidth(0), s.Shrink(2),
-							s.MaxWidth(s.Percent(45)),
-						).PassThrough(true)
-				}
+					if h.Subtitle != "" || h.Source != "name" || h.Path != "" {
+						ui.Text(func() string { return a.rowDetailText(h) }).
+							Style(
+								s.FontSize(12.5), s.TextColor(qaMuted),
+								s.When(selected, s.TextColor(qaSubtle)),
+								s.SingleLine(true), s.MinWidth(0), s.Shrink(2),
+								s.MaxWidth(s.Percent(45)),
+							).PassThrough(true)
+					}
 
-				if h.Semantic {
-					semanticBadge()
-				}
-			})
+					if h.Semantic {
+						semanticBadge()
+					}
+				})
 
-			// The selected row shows its key, on a white cap.
-			ui.Show(func() bool { return selected() && !running() }, func() {
-				ui.Box().Style(
-					s.NoShrink(true),
-					s.Enter(s.Opacity(0.01), s.Scale(0.92)),
-					ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 120 * time.Millisecond, Ease: qaEase}}),
-				).Children(func() {
-					kbdKeyOn("↵", qaKbdOnRow)
+				// The selected row shows its key, on a white cap.
+				ui.Show(func() bool { return selected() && !running() }, func() {
+					ui.Box().Style(
+						s.NoShrink(true),
+						s.Enter(s.Opacity(0.01), s.Scale(0.92)),
+						s.Exit(s.Opacity(0), s.Scale(0.92)),
+						ui.Animate(motionPop),
+					).Children(func() {
+						kbdKeyOn("↵", qaKbdOnRow)
+					})
 				})
 			})
 		})
@@ -626,14 +677,17 @@ func (a *client) peekPanel(maxH func() float32) {
 			s.MaxHeight(maxH),
 			s.Padding(12, 18, 16, 18),
 			s.Enter(s.Opacity(0.01), s.X(enterX)),
-			ui.Animate(&ui.Transition{
-				Animation: ui.Animation{Duration: 260 * time.Millisecond, Ease: qaEase},
-				Opacity:   true, Pose: true,
-			}),
+			// It goes back the way it came, and quicker than it came.
+			s.Exit(s.Opacity(0), s.X(enterX)),
+			ui.Animate(motionIn),
 		).KeepFocus().Selectable().Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(12), s.MinWidth(0)).Children(func() {
 				// 1. Top meta row (.quick-ask-peek__meta).
 				ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(8), s.Width(s.Fill)).Children(func() {
+					// The tile the row showed flies here as the preview opens.
+					ui.Box().Style(hitTileStyle(h), ui.Animate(flyMatch(h.ID))).Children(func() {
+						a.hitTileGlyph(h)
+					})
 					ui.Box().Style(s.Padding(3, 7), s.Radius(8), s.Background(qaTagBg)).Children(func() {
 						ui.Text(kindLabel(h.Kind)).Style(s.FontSize(10.5), s.FontWeight(s.Semibold), s.TextColor(qaText))
 					})

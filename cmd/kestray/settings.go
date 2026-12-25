@@ -144,7 +144,12 @@ func (a *client) workbenchView(c *ui.Context) {
 				ui.Column().Style(s.Grow(1), s.Height(0)).Children(a.folderPicker)
 			}, func() {
 				ui.DynamicOn(a.settingsTab.Get, func(tab string) {
-					ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
+					ui.ScrollView().Style(
+						s.Grow(1), s.Height(0),
+						s.Enter(s.Opacity(0.01), s.Y(6)),
+						s.Exit(s.Opacity(0)),
+						ui.Animate(motionIn),
+					).Children(func() {
 						ui.Column().Style(
 							s.Width(s.Fill), s.Align(s.Center), s.PaddingTop(31), s.PaddingBottom(38),
 							s.PaddingLeft(gutter), s.PaddingRight(gutter),
@@ -245,6 +250,9 @@ func bannerFrame(width func() float32, body func()) {
 			s.MaxWidth(width),
 			s.Padding(8, 8, 8, 12), s.Radius(10),
 			s.Background(stSide),
+			s.Enter(s.Opacity(0.01), s.Y(-4)),
+			s.Exit(s.Opacity(0)),
+			ui.Animate(motionIn),
 		).Children(body)
 	})
 }
@@ -271,6 +279,7 @@ func closeButton(label string, fn func()) {
 		s.Width(24), s.Height(24), s.Padding(0), s.Radius(6), s.BorderWidth(0), s.NoShrink(true),
 		s.Background(s.Transparent), s.TextColor(stSub),
 		s.Hover(s.Background(stFill), s.TextColor(stInk)),
+		ui.Animate(stEase),
 	).OnClick(fn).Children(func() {
 		ui.Icon(iconX).Style(s.FontSize(14))
 	})

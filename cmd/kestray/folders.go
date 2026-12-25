@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -373,7 +372,7 @@ func (p *folderPicker) row(n *folderNode, row ui.TreeRow) {
 					s.Background(s.Transparent), s.TextColor(stFaint),
 					s.Hover(s.Background(stFill), s.TextColor(stInk)),
 				).Expanded(row.Expanded).OnClick(row.Toggle).Children(func() {
-					ui.Icon(iconChevronRight).Style(s.FontSize(15), s.When(row.Expanded, s.Rotate(90)), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 140 * time.Millisecond, Ease: qaEase}, Pose: true}))
+					ui.Icon(iconChevronRight).Style(s.FontSize(15), s.When(row.Expanded, s.Rotate(90)), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionPress, Ease: motionEase}, Pose: true}))
 				})
 			}
 		})
@@ -428,7 +427,7 @@ func (a *client) pickerModel() {
 			ui.Show(func() bool {
 				return a.loading.Get() != "" && (a.downloaded.Get() >= 0 || !c.Preferences().ReduceMotion)
 			}, func() {
-				ui.ProgressBar(a.fraction).Label("模型下载进度").Style(stBar)
+				progressBar(a.fraction, "模型下载进度")
 			})
 		})
 	})

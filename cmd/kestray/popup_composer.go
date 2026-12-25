@@ -2,7 +2,6 @@ package main
 
 import (
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -17,7 +16,7 @@ var (
 	pinGlyph     = toolbarGlyph(`<path d="M3 21l6-6m-5-4 6 .4 6-6-.3-3L22 8.7l-3-.3-6 6 .4 6Z"/>`)
 	expandGlyph  = toolbarGlyph(`<path d="M14 10l7-7m-6 0h6v6m-11 5-7 7m0-6v6h6"/>`)
 	restoreGlyph = toolbarGlyph(`<path d="M21 3l-7 7m6 0h-6V4M3 21l7-7m0 6v-6H4"/>`)
-	popupPress   = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 145 * time.Millisecond, Ease: qaEase},
+	popupPress   = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionPress, Ease: motionEase},
 		Colors: true, Pose: true, Shadow: true})
 )
 
@@ -112,6 +111,9 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 			ui.Row().Style(
 				s.Align(s.Center), s.Height(26), s.Radius(8), s.Padding(0, 4, 0, 8), s.Gap(4),
 				s.Background(qaChipBg), s.NoShrink(true),
+				s.Enter(s.Opacity(0.01), s.X(-6)),
+				s.Exit(s.Opacity(0), s.X(-6)),
+				ui.Animate(motionPop),
 			).Children(func() {
 				ui.Icon(func() *ui.SVG { return kindGlyph(a.kind.Get()) }).Style(s.FontSize(14), s.TextColor(qaText), s.NoShrink(true))
 				ui.Text(func() string { return kindLabel(a.kind.Get()) }).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(qaText), s.NoWrap(true))
@@ -137,7 +139,10 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 				s.Width(24), s.Height(24), s.Radius(12), s.NoShrink(true),
 				s.Align(s.Center), s.Justify(s.Center), s.TextColor(qaMuted),
 				s.Hover(s.Background(qaChipBg), s.TextColor(qaText)),
-				s.Pressed(s.Scale(.92)), popupPress,
+				s.Pressed(s.Scale(.92)),
+				s.Enter(s.Opacity(0.01), s.Scale(0.8)),
+				s.Exit(s.Opacity(0), s.Scale(0.8)),
+				ui.Animate(motionPop),
 			).OnClick(func() {
 				a.query.Set("")
 				if a.kind.Peek() == "" {

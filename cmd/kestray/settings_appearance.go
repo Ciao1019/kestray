@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -80,7 +79,7 @@ func appearancePicker(c *ui.Context, mode *ui.Signal[mygo.ThemeSource]) {
 				}
 				return 0
 			}),
-			ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 180 * time.Millisecond, Ease: qaEase}, Pose: true}),
+			ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionPress, Ease: motionEase}, Pose: true}),
 		).PassThrough(true).AccessHidden(true)
 		for _, option := range appearances {
 			ui.RadioBase(mode, option.mode).Label(option.label).Tooltip(option.label).Style(
