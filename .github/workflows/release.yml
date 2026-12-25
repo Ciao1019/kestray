@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v0.0.1)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            os: macos-15
+            platform: darwin/arm64
+            mygo_pattern: dist-build/darwin-arm64/kestray-*-arm64.dmg
+            release_suffix: macOS-arm64.dmg
+          - target: darwin-amd64
+            os: macos-15
+            platform: darwin/amd64
+            mygo_pattern: dist-build/darwin-amd64/kestray-*-amd64.dmg
+            release_suffix: macOS-Intel-x86_64.dmg
+          - target: windows-amd64
+            os: windows-latest
+            platform: windows/amd64
+            mygo_pattern: dist-build/windows-amd64/kestray-setup-*-amd64.exe
+            release_suffix: Windows-x64-Setup.exe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Stage inference runtimes
+        shell: bash
+        run: bash scripts/stage-runtime.sh "${{ matrix.target }}"
+
+      - name: Generate third-party notices
+        shell: bash
+        run: bash scripts/notices.sh
+
+      - name: Build desktop package
+        shell: bash
+        run: go tool mygo build -version "${{ steps.version.outputs.version }}" -platform "${{ matrix.platform }}" -o dist-build
+
+      - name: Collect release asset
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          version="${{ steps.version.outputs.version }}"
+          release_name="Kestray-${version}-${{ matrix.release_suffix }}"
+          files=(${{ matrix.mygo_pattern }})
+          if [ "${#files[@]}" -ne 1 ] || [ ! -s "${files[0]}" ]; then
+            echo "Expected a single non-empty artifact matching ${{ matrix.mygo_pattern }}, got: ${files[*]}" >&2
+            ls -laR dist-build >&2 || true
+            exit 1
+          fi
+          cp "${files[0]}" "release-assets/${release_name}"
+          ls -lh "release-assets/${release_name}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve tag
+        id: version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-assets
+          sha256sum Kestray-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: release-assets/*

@@ -1,6 +1,6 @@
 //go:build ignore
 
-// Run "go generate ." after changing the Kestray artwork.
+// Run "go generate ./..." after changing the Kestray artwork.
 // MyGo builds AppIcon.icns from resources/icon.png at packaging time.
 package main
 
@@ -11,26 +11,42 @@ import (
 	"image/png"
 	"log"
 	"os"
+	"path/filepath"
+	"runtime"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-const dir = "design/logo/v2/"
+func repoRoot() string {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		log.Fatal("unable to determine script path")
+	}
+	return filepath.Dir(filepath.Dir(file))
+}
 
 func main() {
-	bird, err := ui.DecodeBitmap(read(dir + "kestray.png"))
+	root := repoRoot()
+	dir := filepath.Join(root, "design", "logo", "v2")
+	assets := filepath.Join(root, "cmd", "kestray", "assets")
+
+	bird, err := ui.DecodeBitmap(read(filepath.Join(dir, "kestray.png")))
 	if err != nil {
 		log.Fatal(err)
 	}
-	menu := ui.MustParseSVG(read(dir + "kestray-template.svg"))
+	menu := ui.MustParseSVG(read(filepath.Join(dir, "kestray-template.svg")))
 	if unsupported := menu.Unsupported(); len(unsupported) != 0 {
 		log.Fatal(unsupported)
 	}
-	write(dir+"kestray-template.png", encode(menu.Image(36, 36, nil)))
-	write(dir+"kestray-64.png", encode(render(bird, 64, 0)))
-	write("resources/icon.png", encode(render(bird, 1024, 824)))
-	write(dir+"kestray.ico", windowsIcon(bird))
+	templatePNG := encode(menu.Image(36, 36, nil))
+	avatarPNG := encode(render(bird, 64, 0))
+	write(filepath.Join(dir, "kestray-template.png"), templatePNG)
+	write(filepath.Join(dir, "kestray-64.png"), avatarPNG)
+	write(filepath.Join(assets, "kestray-template.png"), templatePNG)
+	write(filepath.Join(assets, "kestray-64.png"), avatarPNG)
+	write(filepath.Join(root, "resources", "icon.png"), encode(render(bird, 1024, 824)))
+	write(filepath.Join(dir, "kestray.ico"), windowsIcon(bird))
 }
 
 // The 824 px tile in a 1024 px canvas keeps the Dock's standard inset.

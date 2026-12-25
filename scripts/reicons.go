@@ -56,7 +56,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := os.WriteFile("reicons.go", code, 0644); err != nil {
+	if err := os.WriteFile("cmd/kestray/reicons.go", code, 0644); err != nil {
 		log.Fatal(err)
 	}
 }

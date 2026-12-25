@@ -164,10 +164,10 @@ Windows 版 `llama-server.exe` 与语音程序依赖 Microsoft Visual C++ 2015�
 git clone https://github.com/Ciao1019/kestray.git
 cd kestray
 go mod download
-go run .            # 或 go tool mygo dev
+go run ./cmd/kestray  # 或 go tool mygo dev
 ```
 
-修改 `design/logo/v2/` 中的头像或单色 SVG 后，运行 `go generate .` 重新生成桌面端图标。
+修改 `design/logo/v2/` 中的头像或单色 SVG 后，运行 `go generate ./...` 重新生成桌面端图标。
 
 构建 macOS Apple Silicon 与 Windows x64 本地包：
 
@@ -207,7 +207,7 @@ KESTRAY_TEST_SCALE=1 go test -count=1 -v -run '^TestLargeCatalog$' ./internal/se
 
 # macOS 本地真实模型、文件监听与下载流程测试（需要权重、Vision、Swift 与 Samantha 语音）
 KESTRAY_TEST_WATCH=1 KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
-  go test -count=1 -run '^Test(LocalModel|LocalWatch|ModelDownloadFlow)$' -v .
+  go test -count=1 -run '^Test(LocalModel|LocalWatch|ModelDownloadFlow)$' -v ./cmd/kestray
 
 # 12 份临时长文档的向量覆盖与补全耗时
 KESTRAY_TEST_SCALE=1 KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
@@ -215,7 +215,7 @@ KESTRAY_TEST_SCALE=1 KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
 
 # 本地音视频、字幕与播放测试（需额外设置 KESTRAY_TEST_FFMPEG）
 KESTRAY_TEST_FFMPEG=/path/to/ffmpeg KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
-  go test -count=1 -v -run '^Test(LocalVideo|VideoPlayerUI|VideoCodecs)$' . ./internal/extract
+  go test -count=1 -v -run '^Test(LocalVideo|VideoPlayerUI|VideoCodecs)$' ./cmd/kestray ./internal/extract
 
 # 对已有版本 9 索引只读测试首轮输入查询耗时
 KESTRAY_TEST_READONLY_INDEX="/绝对路径/index.sqlite" \

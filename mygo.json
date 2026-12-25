@@ -3,6 +3,7 @@
   "identifier": "com.ciao1019.kestray",
   "version": "0.0.1",
   "copyright": "© 2026 Ciao1019. All rights reserved.",
+  "main": "./cmd/kestray",
   "resourcesExclude": ["icon.png"],
   "windows": {
     "icon": "design/logo/v2/kestray.ico"

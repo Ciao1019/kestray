@@ -164,10 +164,10 @@ Requires **Go 1.27.3+** (MyGo is pinned to `v1.0.0-beta.14`). Basic filename and
 git clone https://github.com/Ciao1019/kestray.git
 cd kestray
 go mod download
-go run .            # or go tool mygo dev
+go run ./cmd/kestray  # or go tool mygo dev
 ```
 
-After updating the artwork or monochrome SVG under `design/logo/v2/`, run `go generate .` to regenerate desktop icons.
+After updating the artwork or monochrome SVG under `design/logo/v2/`, run `go generate ./...` to regenerate desktop icons.
 
 Build local macOS Apple Silicon and Windows x64 bundles:
 
@@ -207,7 +207,7 @@ KESTRAY_TEST_SCALE=1 go test -count=1 -v -run '^TestLargeCatalog$' ./internal/se
 
 # Real local model, watcher & download flow (macOS, requires weights, Vision, Swift & Samantha voice)
 KESTRAY_TEST_WATCH=1 KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
-  go test -count=1 -run '^Test(LocalModel|LocalWatch|ModelDownloadFlow)$' -v .
+  go test -count=1 -run '^Test(LocalModel|LocalWatch|ModelDownloadFlow)$' -v ./cmd/kestray
 
 # 12 synthetic long documents vector coverage & backfill timing
 KESTRAY_TEST_SCALE=1 KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
@@ -215,7 +215,7 @@ KESTRAY_TEST_SCALE=1 KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
 
 # Local video, subtitle & playback tests (also set KESTRAY_TEST_FFMPEG)
 KESTRAY_TEST_FFMPEG=/path/to/ffmpeg KESTRAY_TEST_BUNDLE="$PWD/build/darwin-arm64/Kestray.app" \
-  go test -count=1 -v -run '^Test(LocalVideo|VideoPlayerUI|VideoCodecs)$' . ./internal/extract
+  go test -count=1 -v -run '^Test(LocalVideo|VideoPlayerUI|VideoCodecs)$' ./cmd/kestray ./internal/extract
 
 # Read-only first-keystroke timing against an existing schema v9 index
 KESTRAY_TEST_READONLY_INDEX="/abs/path/index.sqlite" \

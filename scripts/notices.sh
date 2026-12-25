@@ -4,8 +4,8 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p resources
 {
-  for target in darwin/arm64 windows/amd64; do
-    GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' .
+  for target in darwin/arm64 darwin/amd64 windows/amd64; do
+    GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/kestray
   done
 } | LC_ALL=C sort -u | while read -r module version dir; do
   printf '\n%s %s\n\n' "$module" "$version"

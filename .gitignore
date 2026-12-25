@@ -37,4 +37,4 @@ Thumbs.db
 # Local website and showcase film projects
 /website/
 /film/
-/film_capture_test.go
+/cmd/kestray/film_capture_test.go

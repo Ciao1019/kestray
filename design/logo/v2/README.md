@@ -20,4 +20,4 @@
 
 ## 重新生成
 
-在项目根目录运行 `go generate .`。生成脚本从彩色头像和单色 SVG 读取素材，更新小头像、菜单栏模板、Windows 图标和 `resources/icon.png`。macOS 使用 1024 × 1024 画布，图标底板宽 824 像素。MyGo 打包时会生成 `AppIcon.icns`。日常构建可直接用现有图标，不需要重新生成。
+在项目根目录运行 `go generate ./...`。生成脚本从彩色头像和单色 SVG 读取素材，更新小头像、菜单栏模板、Windows 图标和 `resources/icon.png`。macOS 使用 1024 × 1024 画布，图标底板宽 824 像素。MyGo 打包时会生成 `AppIcon.icns`。日常构建可直接用现有图标，不需要重新生成。

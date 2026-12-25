@@ -7,12 +7,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-//go:generate go run scripts/icons.go
+//go:generate go run ../../scripts/icons.go
 
-//go:embed design/logo/v2/kestray-64.png
+//go:embed assets/kestray-64.png
 var kestrelPNG []byte
 
-//go:embed design/logo/v2/kestray-template.png
+//go:embed assets/kestray-template.png
 var kestrelTemplatePNG []byte
 
 // Both windows keep the name as text and share a small transparent bitmap.
