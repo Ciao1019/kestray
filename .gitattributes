@@ -1,2 +1,4 @@
 *.go text eol=lf
 *.sh text eol=lf
+scripts/*.sh linguist-detectable=false
+internal/extract/winrt.ps1 linguist-detectable=false
