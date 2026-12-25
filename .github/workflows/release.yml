@@ -15,28 +15,9 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: darwin-arm64
-            os: macos-15
-            platform: darwin/arm64
-            mygo_pattern: dist-build/darwin-arm64/kestray-*-arm64.dmg
-            release_suffix: macOS-arm64.dmg
-          - target: darwin-amd64
-            os: macos-15
-            platform: darwin/amd64
-            mygo_pattern: dist-build/darwin-amd64/kestray-*-amd64.dmg
-            release_suffix: macOS-Intel-x86_64.dmg
-          - target: windows-amd64
-            os: windows-latest
-            platform: windows/amd64
-            mygo_pattern: dist-build/windows-amd64/kestray-setup-*-amd64.exe
-            release_suffix: Windows-x64-Setup.exe
+  build-macos:
+    name: Build (macOS arm64 + Intel)
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,7 +40,70 @@ jobs:
 
       - name: Stage inference runtimes
         shell: bash
-        run: bash scripts/stage-runtime.sh "${{ matrix.target }}"
+        run: |
+          bash scripts/stage-runtime.sh darwin-arm64
+          bash scripts/stage-runtime.sh darwin-amd64
+
+      - name: Generate third-party notices
+        shell: bash
+        run: bash scripts/notices.sh
+
+      - name: Build desktop packages
+        shell: bash
+        run: go tool mygo build -version "${{ steps.version.outputs.version }}" -platform darwin/arm64,darwin/amd64 -o dist-build
+
+      - name: Collect release assets
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          version="${{ steps.version.outputs.version }}"
+          for pair in \
+            "dist-build/darwin-arm64/kestray-${version}-arm64.dmg:Kestray-${version}-macOS-arm64.dmg" \
+            "dist-build/darwin-amd64/kestray-${version}-amd64.dmg:Kestray-${version}-macOS-Intel-x86_64.dmg"; do
+            src="${pair%%:*}"
+            dest="${pair##*:}"
+            if [ ! -s "$src" ]; then
+              echo "Expected non-empty artifact at $src" >&2
+              ls -laR dist-build >&2 || true
+              exit 1
+            fi
+            cp "$src" "release-assets/${dest}"
+          done
+          ls -lh release-assets/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release-assets/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Build (windows-amd64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Stage inference runtimes
+        shell: bash
+        run: bash scripts/stage-runtime.sh windows-amd64
 
       - name: Generate third-party notices
         shell: bash
@@ -67,33 +111,33 @@ jobs:
 
       - name: Build desktop package
         shell: bash
-        run: go tool mygo build -version "${{ steps.version.outputs.version }}" -platform "${{ matrix.platform }}" -o dist-build
+        run: go tool mygo build -version "${{ steps.version.outputs.version }}" -platform windows/amd64 -o dist-build
 
       - name: Collect release asset
         shell: bash
         run: |
           mkdir -p release-assets
           version="${{ steps.version.outputs.version }}"
-          release_name="Kestray-${version}-${{ matrix.release_suffix }}"
-          files=(${{ matrix.mygo_pattern }})
-          if [ "${#files[@]}" -ne 1 ] || [ ! -s "${files[0]}" ]; then
-            echo "Expected a single non-empty artifact matching ${{ matrix.mygo_pattern }}, got: ${files[*]}" >&2
+          src="dist-build/windows-amd64/kestray-setup-${version}-amd64.exe"
+          dest="Kestray-${version}-Windows-x64-Setup.exe"
+          if [ ! -s "$src" ]; then
+            echo "Expected non-empty artifact at $src" >&2
             ls -laR dist-build >&2 || true
             exit 1
           fi
-          cp "${files[0]}" "release-assets/${release_name}"
-          ls -lh "release-assets/${release_name}"
+          cp "$src" "release-assets/${dest}"
+          ls -lh "release-assets/${dest}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.target }}
+          name: release-windows
           path: release-assets/*
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [build-macos, build-windows]
     runs-on: ubuntu-latest
     steps:
       - name: Resolve tag
