@@ -21,6 +21,9 @@ import (
 )
 
 func main() {
+	if handled, code := maybeRunCLI(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -106,7 +109,7 @@ func main() {
 			app.updatePopupRoom()
 		})
 		app.popupWin.OnBlur(func() {
-			if app.pinned.Peek() || app.dragging || time.Now().Before(app.keepPopupOpenUntil) {
+			if app.pinned.Peek() || app.dragging || app.pickingImage || time.Now().Before(app.keepPopupOpenUntil) {
 				return
 			}
 			app.hidePopup()
@@ -127,6 +130,9 @@ func main() {
 		}
 		app.workers.Wait()
 		if server := app.server.Peek(); server != nil {
+			if app.index != nil {
+				server.RemoveEndpoint(app.index.Dir())
+			}
 			server.Close()
 		}
 		app.index.Close()
@@ -195,7 +201,8 @@ type client struct {
 	stopCatalog, stopContent, stopEncoding context.CancelFunc
 	stopMedia                              context.CancelFunc
 	mediaStatus, mediaNotice               *ui.Signal[string]
-	speechEnabled, savingMedia, compacting *ui.Signal[bool]
+	speechEnabled, videoSpeechEnabled      *ui.Signal[bool]
+	savingMedia, compacting                *ui.Signal[bool]
 	mediaAgain                             bool
 	names, content, vectors                *ui.Signal[string]
 	paused                                 *ui.Signal[bool]
@@ -211,6 +218,8 @@ type client struct {
 	server                                 *ui.Signal[*embedding.Server]
 	searching, ocr                         *ui.Signal[bool]
 	browsingRecent, popupVisible           *ui.Signal[bool]
+	imageQuery                             *ui.Signal[*queryImage]
+	fileDropOver                           *ui.Signal[bool]
 	pinned, widePopup                      *ui.Signal[bool]
 	popupRoom                              *ui.Signal[int]
 	popupFade, popupHeight                 *ui.Animated
@@ -237,10 +246,12 @@ type client struct {
 	listApps                               func() ([]mygo.InstalledApp, error)
 	launchApp                              func(mygo.InstalledApp) error
 	fileIcon                               func(string, int) ([]byte, error)
+	pickImageFile                          func() (string, error)
 	installedApps                          []mygo.InstalledApp
 	appsLoadedAt                           time.Time
 	iconCache                              map[string]*ui.Signal[*ui.Bitmap]
 	enableCommands, loadingApps, dragging  bool
+	pickingImage                           bool
 	keepPopupOpenUntil                     time.Time
 }
 
@@ -260,13 +271,15 @@ func newClient(ctx context.Context, index *search.Index, resources, models strin
 		downloaded: ui.NewSignal[int64](-1),
 		choosing:   ui.NewSignal(false), modelError: ui.NewSignal(""),
 		mediaStatus: ui.NewSignal(""), mediaNotice: ui.NewSignal(""),
-		speechEnabled: ui.NewSignal(true), savingMedia: ui.NewSignal(false), compacting: ui.NewSignal(false),
+		speechEnabled: ui.NewSignal(true), videoSpeechEnabled: ui.NewSignal(false),
+		savingMedia: ui.NewSignal(false), compacting: ui.NewSignal(false),
 		names: ui.NewSignal(""), content: ui.NewSignal(""), vectors: ui.NewSignal(""),
 		paused: ui.NewSignal(false), denied: ui.NewSignal(0), failed: ui.NewSignal(0),
 		hits:   ui.NewSignalFunc[[]search.Hit](nil, nil),
 		chosen: ui.NewSignal[int64](0), server: ui.NewSignal[*embedding.Server](nil),
 		searching: ui.NewSignal(false), ocr: ui.NewSignal(true),
 		browsingRecent: ui.NewSignal(false), popupVisible: ui.NewSignal(false),
+		imageQuery: ui.NewSignal[*queryImage](nil), fileDropOver: ui.NewSignal(false),
 		pinned: ui.NewSignal(false), widePopup: ui.NewSignal(false),
 		popupRoom:   ui.NewSignal(popupExpandedHeight),
 		settingsTab: ui.NewSignal("overview"),
@@ -397,7 +410,7 @@ func (a *client) hidePopup() {
 	a.closePeek()
 	a.peekBack = false
 	a.clearSearch()
-	if strings.TrimSpace(a.query.Peek()) == "" && a.kind.Peek() == "" {
+	if strings.TrimSpace(a.query.Peek()) == "" && a.kind.Peek() == "" && a.imageQuery.Peek() == nil {
 		a.browsingRecent.Set(false)
 	}
 	if a.popupWin != nil && a.popupWin.IsVisible() {
@@ -487,6 +500,11 @@ func (a *client) start() {
 	} else {
 		a.speechEnabled.Set(enabled)
 	}
+	if enabled, err := a.index.VideoSpeechEnabled(a.ctx); err != nil {
+		a.notice.Set(err.Error())
+	} else {
+		a.videoSpeechEnabled.Set(enabled)
+	}
 	if sc, err := a.index.Shortcut(a.ctx); err == nil && sc != "" {
 		a.applyShortcut(sc, false)
 	} else {
@@ -564,6 +582,9 @@ func (a *client) toggleModel(download bool) {
 		if a.stopEncoding != nil {
 			a.stopEncoding()
 		}
+		if a.index != nil {
+			server.RemoveEndpoint(a.index.Dir())
+		}
 		a.vectors.Set("")
 		a.server.Set(nil)
 		a.encodeAgain = false
@@ -615,6 +636,9 @@ func (a *client) toggleModel(download bool) {
 			}
 			a.finish(err)
 			if server != nil {
+				if a.index != nil {
+					_ = server.WriteEndpoint(a.index.Dir())
+				}
 				a.server.Set(server)
 				a.rememberModel(true)
 				a.workers.Go(func() { a.index.WarmVectors(a.ctx) })
@@ -694,7 +718,43 @@ func (a *client) search(background bool) {
 		a.searching.Set(false)
 		return
 	}
-	q, kind, server := strings.TrimSpace(a.query.Peek()), a.kind.Peek(), a.server.Peek()
+	q, kind, server, imgQ := strings.TrimSpace(a.query.Peek()), a.kind.Peek(), a.server.Peek(), a.imageQuery.Peek()
+	if imgQ != nil {
+		pq := search.ParseQuery(q, kind, time.Now())
+		if pq.Conflict || pq.Kind == search.App || pq.Kind == search.Command || pq.Kind == search.Calc || a.index == nil || len(a.drives.Peek()) == 0 || server == nil {
+			a.setHits(nil)
+			a.searching.Set(false)
+			if server == nil && a.loading.Peek() == "" && embedding.Installed(a.models) {
+				a.toggleModel(false)
+			}
+			return
+		}
+		ctx, cancel := context.WithCancel(a.ctx)
+		a.cancelSearch = cancel
+		if !background {
+			a.searching.Set(true)
+			a.lastUpdate = time.Now()
+		}
+		automatic := a.chosen.Peek()
+		imgBytes := imgQ.data
+		a.workers.Go(func() {
+			hits, err := a.index.SearchImage(ctx, server, imgBytes, q, kind)
+			a.post(ctx, func() {
+				if err != nil {
+					a.notice.Set("以图搜图不可用 · " + err.Error())
+				} else {
+					follow := !background && automatic == a.chosen.Peek()
+					a.setHits(hits)
+					if top := a.hits.Peek(); follow && len(top) > 0 {
+						a.chosen.Set(top[0].ID)
+						a.scrollListToTop()
+					}
+				}
+				a.searchDone()
+			})
+		})
+		return
+	}
 	launcherTop, appPaths := a.launcherHits(q, kind)
 	pq := search.ParseQuery(q, kind, time.Now())
 	if pq.Conflict || pq.Kind == search.App || pq.Kind == search.Command || pq.Kind == search.Calc || a.index == nil || len(a.drives.Peek()) == 0 {

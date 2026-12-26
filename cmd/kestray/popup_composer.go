@@ -49,10 +49,13 @@ func (a *client) popupToolbar(compact func() bool) {
 		ui.Text("Kestray").Style(s.TextColor(qaSubtle), s.FontSize(13), s.FontWeight(s.Semibold), s.NoWrap(true))
 		ui.Box().Style(flex)
 		ui.Row().Style(line, s.Gap(2)).Children(func() {
-			recent := func() bool { return a.browsingRecent.Get() && a.query.Get() == "" && a.kind.Get() == "" }
+			recent := func() bool {
+				return a.browsingRecent.Get() && a.query.Get() == "" && a.kind.Get() == "" && a.imageQuery.Get() == nil
+			}
 			buttonGlyph(panelButton("最近修改", func() {
 				show := !ui.Untrack(recent)
 				a.query.Set("")
+				a.imageQuery.Set(nil)
 				a.startQuery("", show)
 			}).AccessSelected(recent).Style(s.When(recent, s.Background(qaChipBg), s.TextColor(qaText))), recentGlyph)
 			buttonGlyph(panelButton("固定搜索框", func() {
@@ -123,7 +126,7 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 					s.Hover(s.Background(qaRowActive), s.TextColor(qaText)), popupPress,
 				).OnClick(func() {
 					a.kind.Set("")
-					if strings.TrimSpace(a.query.Peek()) == "" {
+					if strings.TrimSpace(a.query.Peek()) == "" && a.imageQuery.Peek() == nil {
 						a.browsingRecent.Set(false)
 					}
 					a.focusActiveInput()
@@ -132,7 +135,46 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 				})
 			})
 		})
+		ui.DynamicOn(a.imageQuery.Get, func(iq *queryImage) {
+			if iq == nil {
+				return
+			}
+			ui.Row().Style(
+				s.Align(s.Center), s.Height(26), s.Radius(8), s.Padding(0, 4, 0, 5), s.Gap(5),
+				s.Background(s.RGBA(113, 185, 255, 0.16)),
+				s.BorderWidth(1), s.BorderColor(s.RGBA(113, 185, 255, 0.34)),
+				s.NoShrink(true), s.MaxWidth(150),
+				s.Enter(s.Opacity(0.01), s.X(-6)),
+				s.Exit(s.Opacity(0), s.X(-6)),
+				ui.Animate(motionPop),
+			).Children(func() {
+				if iq.thumb != nil {
+					ui.Box().Style(s.Width(18), s.Height(18), s.Radius(4), s.Overflow(s.Clip), s.NoShrink(true)).Children(func() {
+						ui.Image(iq.thumb).Fit(ui.Cover).Style(s.Width(18), s.Height(18))
+					})
+				} else {
+					ui.Icon(iconImage).Style(s.FontSize(14), s.TextColor(qaMarkText), s.NoShrink(true))
+				}
+				ui.Text(iq.name).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(qaText), s.SingleLine(true), s.MinWidth(0))
+				ui.ButtonBase().Label("清除参考图").Tooltip("移除参考图片").KeepFocus().Style(
+					s.Width(20), s.Height(20), s.Radius(10), s.NoShrink(true),
+					s.Align(s.Center), s.Justify(s.Center), s.TextColor(qaSubtle),
+					s.Hover(s.Background(qaRowActive), s.TextColor(qaText)), popupPress,
+				).OnClick(a.clearQueryImage).Children(func() {
+					ui.Icon(iconX).Style(s.FontSize(12))
+				})
+			})
+		})
 		a.input = a.popupTextInput(a.query, "搜索本地文件", "搜索应用、文件或正文…")
+		a.input.Placeholder(func() string {
+			if a.fileDropOver.Get() {
+				return "松开鼠标即可以图搜图…"
+			}
+			if a.imageQuery.Get() != nil {
+				return "可叠加筛选（如 video:、in:目录）或补充词…"
+			}
+			return "搜索应用、文件或正文…"
+		})
 		ui.OnCleanup(func() { a.input = nil })
 		ui.Show(func() bool { return a.query.Get() != "" }, func() {
 			ui.ButtonBase().Label("清除搜索").Tooltip("清除输入").KeepFocus().Style(
@@ -145,7 +187,7 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 				ui.Animate(motionPop),
 			).OnClick(func() {
 				a.query.Set("")
-				if a.kind.Peek() == "" {
+				if a.kind.Peek() == "" && a.imageQuery.Peek() == nil {
 					a.browsingRecent.Set(false)
 				}
 				a.focusActiveInput()
@@ -153,6 +195,13 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 				ui.Icon(iconX).Style(s.FontSize(13))
 			})
 		})
+		buttonGlyph(panelButton("以图搜图", a.chooseImageForSearch).
+			Tooltip("以图搜图（也可直接粘贴或拖入图片）").
+			AccessSelected(func() bool { return a.imageQuery.Get() != nil }).
+			Style(
+				s.Width(26), s.Height(26), s.Radius(8),
+				s.When(func() bool { return a.imageQuery.Get() != nil }, s.Background(s.RGBA(113, 185, 255, 0.18)), s.TextColor(qaMarkText)),
+			), iconImage)
 		a.filterTrigger(compact)
 	})
 }

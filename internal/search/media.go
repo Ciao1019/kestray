@@ -95,9 +95,15 @@ PRAGMA user_version=8;
 COMMIT;`
 
 const (
-	speechTrack = 1
-	screenTrack = 2
+	speechTrack      = 1
+	screenTrack      = 2
+	videoSpeechTrack = 4
 )
+
+const videoSpeechSchema = `CREATE TRIGGER IF NOT EXISTS enqueue_video_speech AFTER INSERT ON media_work
+ WHEN new.kind='video' AND coalesce((SELECT value FROM preferences WHERE key='video_speech'),0)=1 BEGIN
+ UPDATE media_work SET todo=todo|4 WHERE file=new.file;
+END;`
 
 type Transcriber interface {
 	Transcribe(context.Context, string, func(int64, int64, string) error) error
@@ -116,6 +122,30 @@ func (x *Index) SpeechEnabled(ctx context.Context) (bool, error) {
 func (x *Index) SetSpeechEnabled(ctx context.Context, enabled bool) error {
 	_, err := x.db.ExecContext(ctx, "INSERT OR REPLACE INTO preferences VALUES('speech',?)", enabled)
 	return err
+}
+
+func (x *Index) VideoSpeechEnabled(ctx context.Context) (bool, error) {
+	var enabled bool
+	err := x.db.QueryRowContext(ctx, "SELECT coalesce((SELECT value FROM preferences WHERE key='video_speech'),0)").Scan(&enabled)
+	return enabled, err
+}
+
+func (x *Index) SetVideoSpeechEnabled(ctx context.Context, enabled bool) error {
+	return x.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO preferences VALUES('video_speech',?)", enabled); err != nil {
+			return err
+		}
+		if enabled {
+			if _, err := tx.ExecContext(ctx, "UPDATE retry_media SET failed=failed & ~4 WHERE (failed & 4)!=0"); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(ctx, `UPDATE media_work SET todo=todo|4
+				WHERE kind='video' AND (todo & 4)=0
+				AND NOT EXISTS (SELECT 1 FROM parts p WHERE p.file=media_work.file AND p.source IN ('subtitle','transcript'))`)
+			return err
+		}
+		return nil
+	})
 }
 
 type timedText struct {
@@ -163,9 +193,27 @@ func (x *Index) nextMediaBatch(ctx context.Context, mask, limit int) ([]fileRow,
 	return files, todos, rows.Err()
 }
 
-// Avoid touching the model files on machines with no pending audio.
+// Avoid touching the model files on machines with no pending audio or video speech.
 func (x *Index) PendingSpeech(ctx context.Context) (bool, error) {
-	_, todo, err := x.nextMedia(ctx, speechTrack, 0, false)
+	speech, err := x.SpeechEnabled(ctx)
+	if err != nil {
+		return false, err
+	}
+	videoSpeech, err := x.VideoSpeechEnabled(ctx)
+	if err != nil {
+		return false, err
+	}
+	mask := 0
+	if speech {
+		mask |= speechTrack
+	}
+	if videoSpeech {
+		mask |= videoSpeechTrack
+	}
+	if mask == 0 {
+		return false, nil
+	}
+	_, todo, err := x.nextMedia(ctx, mask, 0, false)
 	return todo != 0, err
 }
 
@@ -181,12 +229,19 @@ func (x *Index) IndexMedia(ctx context.Context, engine Transcriber, report func(
 	if err != nil {
 		return p, err
 	}
+	videoSpeech, err := x.VideoSpeechEnabled(ctx)
+	if err != nil {
+		return p, err
+	}
 	mask := 0
 	if speech {
 		mask |= speechTrack
 	}
 	if ocr {
 		mask |= screenTrack
+	}
+	if videoSpeech && engine != nil {
+		mask |= videoSpeechTrack
 	}
 	batcher, hasBatch := engine.(BatchTranscriber)
 	var after int64
@@ -196,10 +251,10 @@ func (x *Index) IndexMedia(ctx context.Context, engine Transcriber, report func(
 			if err != nil || len(wave) == 0 {
 				return p, err
 			}
-			if todos[0]&screenTrack == 0 {
+			if todos[0]&(screenTrack|videoSpeechTrack) == 0 {
 				var speechWave []fileRow
 				for i, f := range wave {
-					if todos[i]&screenTrack != 0 {
+					if todos[i]&(screenTrack|videoSpeechTrack) != 0 {
 						break
 					}
 					speechWave = append(speechWave, f)
@@ -217,6 +272,8 @@ func (x *Index) IndexMedia(ctx context.Context, engine Transcriber, report func(
 		track := speechTrack
 		if todo&screenTrack != 0 {
 			track = screenTrack
+		} else if todo&speechTrack == 0 {
+			track = videoSpeechTrack
 		}
 		parts, err := readTrack(ctx, f, track, engine)
 		if ctx.Err() != nil {
@@ -355,7 +412,8 @@ func readTrack(ctx context.Context, f fileRow, track int, engine Transcriber) ([
 		return nil
 	}
 	var err error
-	if track == screenTrack {
+	switch track {
+	case screenTrack:
 		if cues, subErr := extract.VideoSubtitles(ctx, f.path); subErr == nil {
 			for _, cue := range cues {
 				if err = appendPart("subtitle", cue.Start, cue.End, cue.Text); err != nil {
@@ -375,7 +433,20 @@ func readTrack(ctx context.Context, f fileRow, track int, engine Transcriber) ([
 		if ocrErr != nil && len(parts) == 0 {
 			err = ocrErr
 		}
-	} else {
+	case videoSpeechTrack:
+		// Only transcribe videos without external or embedded soft subtitles.
+		if cues, subErr := extract.VideoSubtitles(ctx, f.path); subErr == nil && len(cues) > 0 {
+			return nil, nil
+		}
+		if engine != nil {
+			err = engine.Transcribe(ctx, f.path, func(start, end int64, body string) error {
+				return appendPart("transcript", start, end, body)
+			})
+			if errors.Is(err, extract.ErrNoAudio) {
+				err = nil
+			}
+		}
+	default:
 		if cues, lrcErr := extract.AudioLyrics(ctx, f.path); lrcErr == nil && len(cues) > 0 {
 			for _, cue := range cues {
 				if err = appendPart("transcript", cue.Start, cue.End, cue.Text); err != nil {
@@ -399,11 +470,18 @@ func readTrack(ctx context.Context, f fileRow, track int, engine Transcriber) ([
 
 func (x *Index) saveTrack(ctx context.Context, id int64, track int, parts []timedText) error {
 	defaultSource := "transcript"
+	clearMask := track
 	if track == screenTrack {
 		defaultSource = "frame_ocr"
+		for _, part := range parts {
+			if part.source == "subtitle" {
+				clearMask |= videoSpeechTrack
+				break
+			}
+		}
 	}
 	return x.write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, "UPDATE media_work SET todo=todo & ~?1 WHERE file=?2 AND (todo & ?1)!=0", track, id)
+		res, err := tx.ExecContext(ctx, "UPDATE media_work SET todo=todo & ~?1 WHERE file=?2 AND (todo & ?3)!=0", clearMask, id, track)
 		if err != nil {
 			return err
 		}

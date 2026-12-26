@@ -1,10 +1,14 @@
 package search
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -671,5 +675,156 @@ func TestCodeFilesLexicalOnly(t *testing.T) {
 	check(t, err)
 	if len(hits) != 1 || hits[0].Name() != "note.md" {
 		t.Fatalf("expected only note.md in semantic hits, got %+v", hits)
+	}
+}
+
+func TestOfficeEPUBAndExtendedCodeIndexing(t *testing.T) {
+	x, root := tempIndex(t)
+	ctx := t.Context()
+
+	writeZip := func(name string, entries map[string]string) string {
+		path := filepath.Join(root, name)
+		f, err := os.Create(path)
+		check(t, err)
+		z := zip.NewWriter(f)
+		for k, v := range entries {
+			w, err := z.Create(k)
+			check(t, err)
+			_, err = w.Write([]byte(v))
+			check(t, err)
+		}
+		check(t, z.Close())
+		check(t, f.Close())
+		return path
+	}
+
+	writeZip("财务报表.xlsx", map[string]string{
+		"xl/sharedStrings.xml":       `<sst><si><t>总营收</t></si><si><t>海外增长目标</t></si></sst>`,
+		"xl/workbook.xml":            `<workbook xmlns:r="r"><sheets><sheet name="汇总" sheetId="1" r:id="rId1"/><sheet name="分地区" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+		"xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>`,
+		"xl/worksheets/sheet1.xml":   `<worksheet><sheetData><row><c t="s"><v>0</v></c></row></sheetData></worksheet>`,
+		"xl/worksheets/sheet2.xml":   `<worksheet><sheetData><row><c t="s"><v>1</v></c></row></sheetData></worksheet>`,
+	})
+	writeZip("发布演讲.pptx", map[string]string{
+		"ppt/slides/slide3.xml": `<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>多模态毫秒直达</a:t></a:r></a:p></p:sld>`,
+	})
+	writeZip("架构手册.epub", map[string]string{
+		"META-INF/container.xml": `<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>`,
+		"content.opf":            `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>`,
+		"c1.xhtml":               `<html><body><p>序言章节</p></body></html>`,
+		"c2.xhtml":               `<html><body><p>量化向量检索引擎</p></body></html>`,
+	})
+	check(t, os.WriteFile(filepath.Join(root, "SearchEngine.swift"), []byte("final class LocalVectorIndex { func runCosineQuery() {} }\n"), 0600))
+
+	_, err := scan(ctx, x)
+	check(t, err)
+
+	xlsxHits := matches(t, x, ".xlsx 海外增长目标", "", 1)
+	if xlsxHits[0].Page != 2 || xlsxHits[0].Location() != "第 2 张表" {
+		t.Fatalf("unexpected xlsx hit location: %+v (%s)", xlsxHits[0], xlsxHits[0].Location())
+	}
+	pptxHits := matches(t, x, ".pptx 多模态毫秒直达", "", 1)
+	if pptxHits[0].Page != 3 || pptxHits[0].Location() != "第 3 页" {
+		t.Fatalf("unexpected pptx hit location: %+v (%s)", pptxHits[0], pptxHits[0].Location())
+	}
+	epubHits := matches(t, x, ".epub 量化向量检索引擎", "", 1)
+	if epubHits[0].Page != 2 || epubHits[0].Location() != "第 2 章" {
+		t.Fatalf("unexpected epub hit location: %+v (%s)", epubHits[0], epubHits[0].Location())
+	}
+	matches(t, x, ".swift runCosineQuery", "", 1)
+}
+
+type visualFakeModel struct {
+	mediaCalls int
+}
+
+func (m *visualFakeModel) colorVector(data []byte) embedding.Vector {
+	var v embedding.Vector
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err == nil && img != nil {
+		r, g, b, _ := img.At(0, 0).RGBA()
+		if r >= b {
+			v[0] = 1
+		} else {
+			v[1] = 1
+		}
+		_ = g
+		return v
+	}
+	v[2] = 1
+	return v
+}
+
+func (m *visualFakeModel) Document(_ context.Context, _, _ string) (embedding.Vector, error) {
+	var v embedding.Vector
+	v[2] = 1
+	return v, nil
+}
+
+func (m *visualFakeModel) Query(_ context.Context, _ string) (embedding.Vector, error) {
+	var v embedding.Vector
+	v[0] = 1
+	return v, nil
+}
+
+func (m *visualFakeModel) Media(_ context.Context, _ string, data []byte) (embedding.Vector, error) {
+	m.mediaCalls++
+	return m.colorVector(data), nil
+}
+
+func TestSearchImageAndFilters(t *testing.T) {
+	x, root := tempIndex(t)
+	ctx := t.Context()
+	check(t, x.SetOCREnabled(ctx, false))
+
+	makePNG := func(c color.RGBA) []byte {
+		img := image.NewRGBA(image.Rect(0, 0, 160, 160))
+		for y := range 160 {
+			for x := range 160 {
+				img.SetRGBA(x, y, c)
+			}
+		}
+		var buf bytes.Buffer
+		check(t, png.Encode(&buf, img))
+		return buf.Bytes()
+	}
+
+	designDir := filepath.Join(root, "Design")
+	archiveDir := filepath.Join(root, "Archive")
+	check(t, os.MkdirAll(designDir, 0700))
+	check(t, os.MkdirAll(archiveDir, 0700))
+
+	redBytes := makePNG(color.RGBA{R: 240, G: 40, B: 40, A: 255})
+	blueBytes := makePNG(color.RGBA{R: 30, G: 80, B: 240, A: 255})
+	check(t, os.WriteFile(filepath.Join(designDir, "hero_red.png"), redBytes, 0600))
+	check(t, os.WriteFile(filepath.Join(archiveDir, "old_red.png"), redBytes, 0600))
+	check(t, os.WriteFile(filepath.Join(designDir, "ocean_blue.png"), blueBytes, 0600))
+
+	_, err := scan(ctx, x)
+	check(t, err)
+	m := &visualFakeModel{}
+	_, err = x.Encode(ctx, m, nil)
+	check(t, err)
+	baseCalls := m.mediaCalls
+
+	hits, err := x.SearchImage(ctx, m, redBytes, "", "")
+	check(t, err)
+	if len(hits) != 2 {
+		t.Fatalf("expected 2 visually matching red images, got %d: %+v", len(hits), hits)
+	}
+	for _, h := range hits {
+		if !h.Semantic || strings.Contains(h.Path, "ocean_blue.png") {
+			t.Fatalf("unexpected image search hit: %+v", h)
+		}
+	}
+
+	// Filtering the same query image by directory must reuse the cached query image vector.
+	filtered, err := x.SearchImage(ctx, m, redBytes, "in:Design", extract.Image)
+	check(t, err)
+	if len(filtered) != 1 || filepath.Base(filtered[0].Path) != "hero_red.png" {
+		t.Fatalf("expected filtered visual hit hero_red.png, got %+v", filtered)
+	}
+	if m.mediaCalls != baseCalls+1 {
+		t.Fatalf("expected query image vector cache hit (1 Media call), got %d new calls", m.mediaCalls-baseCalls)
 	}
 }

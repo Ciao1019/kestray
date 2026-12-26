@@ -3,10 +3,12 @@ package embedding
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,8 +42,99 @@ func ServerPath(resources string) (string, error) {
 
 type Server struct {
 	*Client
+	port   int
 	cancel context.CancelFunc
 	done   chan struct{}
+}
+
+const endpointFileName = "embedding-endpoint.json"
+
+type endpointRecord struct {
+	Port int    `json:"port"`
+	Key  string `json:"key"`
+	PID  int    `json:"pid"`
+}
+
+// WriteEndpoint publishes the local loopback port and bearer token into a
+// user-private (0600) file inside indexDir so same-user CLI / MCP invocations
+// can reuse the running desktop embedding server without loading a second model.
+func (s *Server) WriteEndpoint(indexDir string) error {
+	if s == nil || indexDir == "" || s.port <= 0 || s.key == "" {
+		return nil
+	}
+	data, err := json.Marshal(endpointRecord{Port: s.port, Key: s.key, PID: os.Getpid()})
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(indexDir, endpointFileName+".tmp")
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err != nil {
+		return err
+	}
+	_, wErr := f.Write(data)
+	cErr := f.Close()
+	if wErr != nil || cErr != nil {
+		_ = os.Remove(tmp)
+		return cmpErr(wErr, cErr)
+	}
+	return os.Rename(tmp, filepath.Join(indexDir, endpointFileName))
+}
+
+func cmpErr(a, b error) error {
+	if a != nil {
+		return a
+	}
+	return b
+}
+
+// RemoveEndpoint deletes the endpoint discovery file if it belongs to this server.
+func (s *Server) RemoveEndpoint(indexDir string) {
+	if s == nil || indexDir == "" {
+		return
+	}
+	p := filepath.Join(indexDir, endpointFileName)
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	var rec endpointRecord
+	if json.Unmarshal(raw, &rec) == nil && rec.Port == s.port {
+		_ = os.Remove(p)
+	}
+}
+
+// Attach connects to an already-running local desktop embedding server recorded
+// in indexDir, verifying liveness over loopback before returning the client.
+func Attach(ctx context.Context, indexDir string) (*Client, bool) {
+	if indexDir == "" {
+		return nil, false
+	}
+	raw, err := os.ReadFile(filepath.Join(indexDir, endpointFileName))
+	if err != nil {
+		return nil, false
+	}
+	var rec endpointRecord
+	if err := json.Unmarshal(raw, &rec); err != nil || rec.Port < 1024 || rec.Port > 65535 || rec.Key == "" {
+		return nil, false
+	}
+	c := localClient(rec.Port, rec.Key)
+	pingCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(pingCtx, http.MethodGet, c.url+"/health", nil)
+	if err != nil {
+		return nil, false
+	}
+	req.Header.Set("Authorization", "Bearer "+c.key)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, false
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, false
+	}
+	return c, true
 }
 
 func (s *Server) Close() {
@@ -62,7 +155,7 @@ func Start(ctx context.Context, binary, dir string, diagnostics io.Writer) (*Ser
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	s := &Server{Client: localClient(port, rand.Text()), cancel: cancel, done: make(chan struct{})}
+	s := &Server{Client: localClient(port, rand.Text()), port: port, cancel: cancel, done: make(chan struct{})}
 	cmd := exec.CommandContext(ctx, binary,
 		"--host", "127.0.0.1", "--port", strconv.Itoa(port), "--alias", "embeddinggemma-2",
 		"--model", filepath.Join(dir, weights[0].name), "--mmproj", filepath.Join(dir, weights[1].name),

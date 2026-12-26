@@ -847,44 +847,67 @@ func (x *Index) saveVectors(ctx context.Context, batch []fileVectors) error {
 	})
 }
 
-func picture(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
+// PrepareQueryImage validates raw image bytes (PNG, JPEG, BMP, or static WebP)
+// and converts WebP to JPEG in memory so llama.cpp can encode it directly.
+func PrepareQueryImage(data []byte) ([]byte, string, error) {
 	const limit = 24 << 20
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil {
-		return nil, err
+	if len(data) == 0 {
+		return nil, "", errors.New("图片内容为空")
 	}
 	if len(data) > limit {
-		return nil, errors.New("图片超过 24 MiB，跳过画面向量")
+		return nil, "", errors.New("图片超过 24 MiB，无法用于以图搜图")
 	}
-	switch http.DetectContentType(data) {
+	mime := http.DetectContentType(data)
+	switch mime {
 	case "image/jpeg", "image/png", "image/bmp":
-		return data, nil
+		return data, mime, nil
 	case "image/webp":
 		// The bundled llama.cpp image loader rejects WebP. Decode with the
 		// same Go codec as OCR and pass an in-memory JPEG to the model.
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if int64(cfg.Width)*int64(cfg.Height) > 24_000_000 {
-			return nil, errors.New("WebP 超过 2400 万像素，跳过画面向量")
+			return nil, "", errors.New("WebP 超过 2400 万像素，跳过画面向量")
 		}
 		img, _, err := image.Decode(bytes.NewReader(data))
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		var buf bytes.Buffer
 		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		return buf.Bytes(), nil
+		return buf.Bytes(), "image/jpeg", nil
 	}
-	return nil, errors.New("当前格式仅支持 OCR")
+	return nil, "", errors.New("暂不支持该图片格式，请使用 PNG、JPEG、WebP 或 BMP")
+}
+
+// LoadQueryImage reads a local image file and normalizes it for visual search.
+func LoadQueryImage(path string) ([]byte, string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, "", err
+	}
+	defer f.Close()
+	const limit = 24 << 20
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(data) > limit {
+		return nil, "", errors.New("图片超过 24 MiB，跳过画面向量")
+	}
+	return PrepareQueryImage(data)
+}
+
+func picture(path string) ([]byte, error) {
+	data, _, err := LoadQueryImage(path)
+	if err != nil && strings.HasPrefix(err.Error(), "暂不支持") {
+		return nil, errors.New("当前格式仅支持 OCR")
+	}
+	return data, err
 }
 
 // Stored vectors and query vectors are unit length. Compute cosine directly

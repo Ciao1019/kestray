@@ -106,8 +106,10 @@ COMMIT;`
 type Totals struct {
 	Entries, Texts, Read, Eligible, Encoded, Refining   int
 	Audio, Videos, PendingSpeech, PendingScreen, Spoken int
+	PendingVideoSpeech                                  int
 	// Skips are a subset of the durable queues, deferred until the next scan.
 	SkippedVectors, SkippedRefining, SkippedSpeech, SkippedScreen int
+	SkippedVideoSpeech                                            int
 }
 
 func (t Totals) VectorWorkPending() bool {
@@ -125,19 +127,25 @@ func (x *Index) Totals(ctx context.Context) (Totals, error) {
 				coalesce(sum(audio),0),coalesce(sum(videos),0),coalesce(sum(pending_speech),0),
 				coalesce(sum(pending_screen),0),coalesce(sum(spoken),0) FROM online
 		) CROSS JOIN (
+			SELECT count(*) FROM media_work w INDEXED BY pending_media
+			WHERE w.todo!=0 AND (w.todo & 4)!=0 AND w.root IN (SELECT path FROM online)
+		) CROSS JOIN (
 			SELECT count(*) FILTER (WHERE f.model=''),count(b.file)
 			FROM retry_vectors r CROSS JOIN files f ON f.id=r.file
 			LEFT JOIN vector_backfill b ON b.file=f.id
 			WHERE f.state=2 AND f.semantic=1 AND f.root IN (SELECT path FROM online)
 		) CROSS JOIN (
 			SELECT count(*) FILTER (WHERE (w.todo & r.failed & 1)!=0),
-				count(*) FILTER (WHERE (w.todo & r.failed & 2)!=0)
+				count(*) FILTER (WHERE (w.todo & r.failed & 2)!=0),
+				count(*) FILTER (WHERE (w.todo & r.failed & 4)!=0)
 			FROM retry_media r CROSS JOIN media_work w ON w.file=r.file
 			WHERE w.root IN (SELECT path FROM online)
 		)`).
 		Scan(&t.Entries, &t.Texts, &t.Read, &t.Eligible, &t.Encoded, &t.Refining,
 			&t.Audio, &t.Videos, &t.PendingSpeech, &t.PendingScreen, &t.Spoken,
-			&t.SkippedVectors, &t.SkippedRefining, &t.SkippedSpeech, &t.SkippedScreen)
+			&t.PendingVideoSpeech,
+			&t.SkippedVectors, &t.SkippedRefining, &t.SkippedSpeech, &t.SkippedScreen,
+			&t.SkippedVideoSpeech)
 	return t, err
 }
 

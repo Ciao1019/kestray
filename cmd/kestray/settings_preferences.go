@@ -173,6 +173,25 @@ func (a *client) aiPage(c *ui.Context) {
 			}, func() {
 				toggle("音频语音转写", a.speechEnabled, a.savingMedia, a.toggleSpeech)
 			})
+
+			settingRow(iconVideo, "无字幕视频音轨转写", func() string {
+				t := a.totals.Get()
+				if !a.videoSpeechEnabled.Get() {
+					return "默认关闭 · 开启后仅对没有外挂或内封字幕的视频转写说话内容"
+				}
+				if t.Videos == 0 {
+					return "自动为无外挂或内封字幕的视频转写音轨，搜原话即可定位到对应画面"
+				}
+				if rem := t.PendingVideoSpeech - t.SkippedVideoSpeech; rem > 0 {
+					return fmt.Sprintf("还有 %s 个无字幕视频待检查或转写音轨", formatIntComma(rem))
+				}
+				if t.SkippedVideoSpeech > 0 {
+					return fmt.Sprintf("已完成本轮无字幕视频音轨检查，跳过 %s 个", formatIntComma(t.SkippedVideoSpeech))
+				}
+				return "已完成当前范围内的无字幕视频音轨转写"
+			}, func() {
+				toggle("无字幕视频音轨转写", a.videoSpeechEnabled, a.savingMedia, a.toggleVideoSpeech)
+			})
 		})
 		ui.Show(func() bool { return a.mediaNotice.Get() != "" }, func() {
 			footnote(a.mediaNotice).Style(s.TextColor(stInk))

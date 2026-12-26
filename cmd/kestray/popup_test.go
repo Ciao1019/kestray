@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"kestray/internal/search"
@@ -371,5 +375,66 @@ func TestDeletingQueryCharStaysAtTop(t *testing.T) {
 	}
 	if u := tt.Untracked(); len(u) != 0 {
 		t.Fatal(u)
+	}
+}
+
+func TestPopupImageSearchPastePickerAndClear(t *testing.T) {
+	a, tt := launcherFixture(t)
+	tt.SetReduceMotion(true)
+
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, image.NewRGBA(image.Rect(0, 0, 32, 32))); err != nil {
+		t.Fatal(err)
+	}
+	imgPath := filepath.Join(t.TempDir(), "mockup.png")
+	if err := os.WriteFile(imgPath, pngBuf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Paste image from clipboard via Cmd/Ctrl+V.
+	a.popupCtx.Clipboard().SetData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, pngBuf.Bytes()))))
+	tt.Key(ui.Cmd, ui.KeyV)
+	tt.Frame()
+	if a.imageQuery.Peek() == nil || a.imageQuery.Peek().name != "剪贴板图片" || !a.popupExpandedPeek() {
+		t.Fatalf("expected pasted clipboard image chip, got %+v", a.imageQuery.Peek())
+	}
+	if !tt.HasText("剪贴板图片") || !tt.HasText("以图搜图需要开启本地语义搜索") {
+		t.Fatalf("expected image chip and model guidance in popup, got %v", tt.Texts())
+	}
+
+	// Escape with empty text clears the reference image chip before hiding the popup.
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.imageQuery.Peek() != nil || !a.popupVisible.Peek() {
+		t.Fatalf("expected Escape to clear image chip while keeping popup visible")
+	}
+
+	// 2. Pick image via the "以图搜图" button.
+	a.pickImageFile = func() (string, error) { return imgPath, nil }
+	if err := tt.Click("以图搜图"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for a.imageQuery.Peek() == nil && time.Now().Before(deadline) {
+		tt.Advance(20 * time.Millisecond)
+	}
+	if a.imageQuery.Peek() == nil || a.imageQuery.Peek().name != "mockup.png" {
+		t.Fatalf("expected picked image mockup.png, got %+v", a.imageQuery.Peek())
+	}
+
+	// Clear via the chip button.
+	if err := tt.Click("清除参考图"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.imageQuery.Peek() != nil {
+		t.Fatal("expected image chip cleared")
+	}
+
+	// 3. Dropped image file attaches immediately.
+	a.handleDroppedFiles([]string{imgPath})
+	tt.Frame()
+	if a.imageQuery.Peek() == nil || a.imageQuery.Peek().path != imgPath {
+		t.Fatalf("expected dropped image attached, got %+v", a.imageQuery.Peek())
 	}
 }

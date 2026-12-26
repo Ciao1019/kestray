@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,7 +44,14 @@ func (h Hit) Location() string {
 		return "文件夹"
 	}
 	if h.Page > 0 {
-		return fmt.Sprintf("第 %d 页", h.Page)
+		switch strings.ToLower(filepath.Ext(h.Path)) {
+		case ".xlsx":
+			return fmt.Sprintf("第 %d 张表", h.Page)
+		case ".epub":
+			return fmt.Sprintf("第 %d 章", h.Page)
+		default:
+			return fmt.Sprintf("第 %d 页", h.Page)
+		}
 	}
 	if h.timed() {
 		span := fmt.Sprintf("%02d:%02d – %02d:%02d", h.Start/60000, h.Start/1000%60, h.End/60000, h.End/1000%60)
@@ -550,4 +558,122 @@ func (x *Index) Related(ctx context.Context, encoder Encoder, query, kind string
 		}
 	}
 	return MergeRelated(exact, semantic), nil
+}
+
+// SearchImage finds visually or semantically similar indexed images, video
+// frames, and multimodal documents for a query image, optionally narrowed by
+// inline filter syntax (e.g. "video:", "in:Design", "7d") and text hints.
+func (x *Index) SearchImage(ctx context.Context, encoder Encoder, imageData []byte, query, kind string) ([]Hit, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	normalized, mime, err := PrepareQueryImage(imageData)
+	if err != nil {
+		return nil, err
+	}
+	pq := ParseQuery(query, kind, time.Now())
+	if pq.Conflict || pq.Kind == App || pq.Kind == Command || pq.Kind == Calc {
+		return nil, nil
+	}
+	kind = pq.Kind
+
+	var until int64
+	if err := x.reader.QueryRowContext(ctx, "SELECT coalesce(max(part),0) FROM vectors").Scan(&until); err != nil || until == 0 {
+		return nil, err
+	}
+	var allowed map[int64]bool
+	if pq.HasFilePredicates() {
+		allowed, err = x.matchingVectorIDs(ctx, pq)
+		if err != nil || len(allowed) == 0 {
+			return nil, err
+		}
+	}
+
+	v, err := x.imageQueries.embed(ctx, encoder, mime, normalized)
+	if err != nil {
+		return nil, err
+	}
+	if textHint := strings.TrimSpace(pq.Text); textHint != "" {
+		vt, tErr := x.queries.embed(ctx, encoder, textHint)
+		if tErr == nil {
+			var norm float64
+			for i := range v {
+				blended := 0.70*float64(v[i]) + 0.30*float64(vt[i])
+				v[i] = float32(blended)
+				norm += blended * blended
+			}
+			if norm > 0 && !math.IsNaN(norm) && !math.IsInf(norm, 0) {
+				scale := math.Sqrt(norm)
+				for i := range v {
+					v[i] = float32(float64(v[i]) / scale)
+				}
+			}
+		}
+	}
+
+	candIDs, err := x.filteredCandidates(ctx, &v, kind, until, 256, allowed)
+	if err != nil || len(candIDs) == 0 {
+		return nil, err
+	}
+	args := make([]any, 0, len(candIDs)+2)
+	args = append(args, embedding.ModelID, kind)
+	for _, id := range candIDs {
+		args = append(args, id)
+	}
+	ids := strings.TrimSuffix(strings.Repeat("?,", len(candIDs)), ",")
+	rows, err := x.reader.QueryContext(ctx, "SELECT "+columns+`,v.value FROM parts p
+		CROSS JOIN files f ON p.file=f.id CROSS JOIN vectors v ON v.part=p.id
+		WHERE f.model=?1 AND (?2='' OR f.kind=?2) AND f.root IN (SELECT path FROM folders WHERE online=1)
+		AND p.id IN (`+ids+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	const candidates = 64
+	top := make([]vectorMatch, 0, candidates+1)
+	found := make(map[int64]Hit, len(candIDs))
+	hasPred := pq.HasFilePredicates()
+	for rows.Next() {
+		var h Hit
+		var blob sql.RawBytes
+		if err := rows.Scan(&h.ID, &h.Path, &h.Kind, &h.Size, &h.Modified, &h.Problem, &h.Source, &h.Page, &h.Start, &h.End, &h.Body, &blob); err != nil {
+			return nil, err
+		}
+		if hasPred && !pq.MatchHit(h) {
+			continue
+		}
+		score := cosine(blob, &v)
+		if score < 0.40 || (len(top) == candidates && score <= top[len(top)-1].score) {
+			continue
+		}
+		found[h.ID] = h
+		i, _ := slices.BinarySearchFunc(top, score, func(m vectorMatch, s float32) int { return cmp.Compare(s, m.score) })
+		top = slices.Insert(top, i, vectorMatch{h.ID, score})
+		if len(top) > candidates {
+			top = top[:candidates]
+		}
+	}
+	if err := rows.Err(); err != nil || len(top) == 0 {
+		return nil, err
+	}
+
+	seen := make(map[location]bool, 24)
+	out := make([]Hit, 0, min(24, len(top)))
+	for _, m := range top {
+		if m.score < top[0].score-0.18 {
+			break
+		}
+		h, ok := found[m.id]
+		if !ok || seen[h.loc()] || overlapsAudio(h, out) {
+			continue
+		}
+		seen[h.loc()] = true
+		h.Score, h.Semantic = m.score, true
+		out = append(out, h)
+		if len(out) >= 24 {
+			break
+		}
+	}
+	return out, nil
 }

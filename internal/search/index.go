@@ -20,6 +20,7 @@ type Index struct {
 	db              *sql.DB
 	reader          *sql.DB
 	queries         queryCache
+	imageQueries    imageQueryCache
 	vectors         vectorCache
 	usage           usageCache
 	private         string
@@ -183,6 +184,9 @@ func Open(dir string, privateDirs ...string) (*Index, error) {
 	if err == nil {
 		_, err = db.Exec(usageSchema)
 	}
+	if err == nil {
+		_, err = db.Exec(videoSpeechSchema)
+	}
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -232,7 +236,18 @@ func Open(dir string, privateDirs ...string) (*Index, error) {
 	return x, nil
 }
 
-func (x *Index) Close() error { return errors.Join(x.reader.Close(), x.db.Close()) }
+func (x *Index) Dir() string { return x.private }
+
+func (x *Index) Close() error {
+	var rErr, wErr error
+	if x.reader != nil {
+		rErr = x.reader.Close()
+	}
+	if x.db != nil {
+		wErr = x.db.Close()
+	}
+	return errors.Join(rErr, wErr)
+}
 
 func (x *Index) Drives(ctx context.Context) ([]Drive, error) {
 	src := x.reader

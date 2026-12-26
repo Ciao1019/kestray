@@ -99,14 +99,24 @@ func TestSkipOversizedAndMinifiedData(t *testing.T) {
 }
 
 func TestSemanticClassification(t *testing.T) {
-	for _, name := range []string{"a.md", "b.mdx", "c.markdown", "d.txt", "e.docx", "f.pdf", "g.png", "h.mp3"} {
+	for _, name := range []string{"a.md", "b.mdx", "c.markdown", "d.txt", "e.docx", "i.xlsx", "j.pptx", "k.epub", "f.pdf", "g.png", "h.mp3"} {
 		if !IsSemantic(name) {
 			t.Fatalf("expected %s to be semantic", name)
 		}
 	}
-	for _, name := range []string{"a.go", "b.ts", "c.js", "d.py", "e.rs", "f.json", "g.yaml", "h.yml", "i.toml", "j.xml", "k.csv", "l.tsv", "m.log", "n.bin"} {
+	for _, name := range []string{"a.go", "b.ts", "c.js", "d.py", "e.rs", "f.json", "g.yaml", "h.yml", "i.toml", "j.xml", "k.csv", "l.tsv", "m.log", "n.bin", "o.java", "p.swift", "q.cpp", "r.sql", "s.sh"} {
 		if IsSemantic(name) {
 			t.Fatalf("expected %s not to be semantic", name)
+		}
+	}
+	for _, code := range []string{"Main.java", "ViewController.swift", "engine.cpp", "header.hpp", "schema.sql", "deploy.sh", "App.vue", "Component.tsx", "Program.cs", "main.kt"} {
+		if Kind(code) != Document {
+			t.Fatalf("expected %s to be classified as Document, got %s", code, Kind(code))
+		}
+	}
+	for _, nonDoc := range []string{"sub.srt", "sub.vtt", "sub.ass", "lyrics.lrc", "logo.svg", "Info.plist", "bun.lock", "archive.zip", "binary"} {
+		if Kind(nonDoc) != Other {
+			t.Fatalf("expected %s to remain Other, got %s", nonDoc, Kind(nonDoc))
 		}
 	}
 	for _, p := range []string{"node_modules", "vendor", "third_party"} {
@@ -118,5 +128,126 @@ func TestSemanticClassification(t *testing.T) {
 		if IsVendorPath(p) {
 			t.Fatalf("expected %s not to be detected as vendor", p)
 		}
+	}
+}
+
+func writeZipArchive(t *testing.T, file string, entries map[string]string) string {
+	t.Helper()
+	f, err := os.Create(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := zip.NewWriter(f)
+	for name, content := range entries {
+		w, err := z.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+func TestPPTXSlidesAndNotes(t *testing.T) {
+	path := writeZipArchive(t, filepath.Join(t.TempDir(), "roadmap.pptx"), map[string]string{
+		"ppt/slides/slide10.xml": `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>第十页总结</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+		"ppt/slides/slide2.xml":  `<p:sld xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>架构演进</a:t></a:r><a:r><a:t>路线图</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+		"ppt/slides/_rels/slide2.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+			<Relationship Id="rId1" Target="../notesSlides/notesSlide1.xml"/>
+		</Relationships>`,
+		"ppt/notesSlides/notesSlide1.xml": `<p:notes xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>演讲备注：重点强调本地隐私</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>`,
+	})
+	var r Reader
+	pages, err := r.Read(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 2 || pages[0].Number != 2 || pages[1].Number != 10 {
+		t.Fatalf("unexpected pptx pages: %+v", pages)
+	}
+	if !strings.Contains(pages[0].Text, "架构演进路线图") || !strings.Contains(pages[0].Text, "重点强调本地隐私") {
+		t.Fatalf("missing slide or speaker note text: %q", pages[0].Text)
+	}
+	if !strings.Contains(pages[1].Text, "第十页总结") {
+		t.Fatalf("missing slide 10 text: %q", pages[1].Text)
+	}
+}
+
+func TestXLSXSheetsAndSharedStrings(t *testing.T) {
+	path := writeZipArchive(t, filepath.Join(t.TempDir(), "budget.xlsx"), map[string]string{
+		"xl/sharedStrings.xml": `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+			<si><t>研发预算</t><rPh><t>YANFA</t></rPh></si>
+			<si><r><t>算力</t></r><r><t>采购</t></r></si>
+		</sst>`,
+		"xl/workbook.xml": `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+			<sheets>
+				<sheet name="Q1概览" sheetId="1" r:id="rId1"/>
+				<sheet name="明细表" sheetId="2" r:id="rId2"/>
+			</sheets>
+		</workbook>`,
+		"xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+			<Relationship Id="rId1" Target="worksheets/sheet1.xml"/>
+			<Relationship Id="rId2" Target="worksheets/sheet2.xml"/>
+		</Relationships>`,
+		"xl/worksheets/sheet1.xml": `<worksheet><sheetData>
+			<row><c r="A1" t="s"><v>0</v></c><c r="B1"><v>128000</v></c></row>
+		</sheetData></worksheet>`,
+		"xl/worksheets/sheet2.xml": `<worksheet><sheetData>
+			<row><c r="A1" t="s"><v>1</v></c><c r="B1" t="inlineStr"><is><t>Mac Studio 集群</t></is></c></row>
+		</sheetData></worksheet>`,
+	})
+	var r Reader
+	pages, err := r.Read(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 2 || pages[0].Number != 1 || pages[1].Number != 2 {
+		t.Fatalf("unexpected xlsx pages: %+v", pages)
+	}
+	if strings.Contains(pages[0].Text, "YANFA") || !strings.Contains(pages[0].Text, "Q1概览") || !strings.Contains(pages[0].Text, "研发预算 128000") {
+		t.Fatalf("unexpected sheet 1 text: %q", pages[0].Text)
+	}
+	if !strings.Contains(pages[1].Text, "明细表") || !strings.Contains(pages[1].Text, "算力采购 Mac Studio 集群") {
+		t.Fatalf("unexpected sheet 2 text: %q", pages[1].Text)
+	}
+}
+
+func TestEPUBSpineChapters(t *testing.T) {
+	path := writeZipArchive(t, filepath.Join(t.TempDir(), "book.epub"), map[string]string{
+		"META-INF/container.xml": `<container version="1.0"><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`,
+		"OEBPS/content.opf": `<package version="3.0">
+			<manifest>
+				<item id="ch2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/>
+				<item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
+			</manifest>
+			<spine>
+				<itemref idref="ch1"/>
+				<itemref idref="ch2"/>
+			</spine>
+		</package>`,
+		"OEBPS/text/ch1.xhtml": `<html><head><title>IgnoredHead</title><style>body{color:red}</style></head><body><h1>第一章 索引引擎</h1><p>倒排索引与前缀树&nbsp;协同工作。</p></body></html>`,
+		"OEBPS/text/ch2.xhtml": `<html><body><h1>第二章 向量量化</h1><script>console.log("skip")</script><p>Int8 预筛显著降低内存带宽。</p></body></html>`,
+	})
+	var r Reader
+	pages, err := r.Read(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 2 || pages[0].Number != 1 || pages[1].Number != 2 {
+		t.Fatalf("unexpected epub chapters: %+v", pages)
+	}
+	if strings.Contains(pages[0].Text, "IgnoredHead") || strings.Contains(pages[0].Text, "color:red") || !strings.Contains(pages[0].Text, "第一章 索引引擎") {
+		t.Fatalf("unexpected chapter 1 text: %q", pages[0].Text)
+	}
+	if strings.Contains(pages[1].Text, "console.log") || !strings.Contains(pages[1].Text, "第二章 向量量化") {
+		t.Fatalf("unexpected chapter 2 text: %q", pages[1].Text)
 	}
 }

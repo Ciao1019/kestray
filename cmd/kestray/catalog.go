@@ -274,17 +274,29 @@ func (a *client) extract() {
 	})
 }
 
-func (a *client) toggleOCR()    { a.toggleMediaSetting(false) }
-func (a *client) toggleSpeech() { a.toggleMediaSetting(true) }
+type mediaSettingKind int
 
-func (a *client) toggleMediaSetting(voice bool) {
+const (
+	mediaSettingOCR mediaSettingKind = iota
+	mediaSettingSpeech
+	mediaSettingVideoSpeech
+)
+
+func (a *client) toggleOCR()         { a.toggleMediaSetting(mediaSettingOCR) }
+func (a *client) toggleSpeech()      { a.toggleMediaSetting(mediaSettingSpeech) }
+func (a *client) toggleVideoSpeech() { a.toggleMediaSetting(mediaSettingVideoSpeech) }
+
+func (a *client) toggleMediaSetting(which mediaSettingKind) {
 	if a.index == nil || a.savingMedia.Peek() {
 		return
 	}
 	enabled, save := a.ocr, a.index.SetOCREnabled
-	if voice {
+	switch which {
+	case mediaSettingSpeech:
 		enabled, save = a.speechEnabled, a.index.SetSpeechEnabled
-	} else {
+	case mediaSettingVideoSpeech:
+		enabled, save = a.videoSpeechEnabled, a.index.SetVideoSpeechEnabled
+	case mediaSettingOCR:
 		if a.stopContent != nil {
 			a.stopContent()
 			a.stopContent = nil
@@ -311,7 +323,7 @@ func (a *client) toggleMediaSetting(voice bool) {
 			} else {
 				enabled.Set(next)
 			}
-			if !voice {
+			if which == mediaSettingOCR {
 				a.extract()
 			}
 			a.indexMedia()
@@ -328,7 +340,8 @@ func (a *client) indexMedia() {
 		return
 	}
 	t := a.totals.Peek()
-	voice := a.speechEnabled.Peek() && t.PendingSpeech > t.SkippedSpeech
+	voice := (a.speechEnabled.Peek() && t.PendingSpeech > t.SkippedSpeech) ||
+		(a.videoSpeechEnabled.Peek() && t.PendingVideoSpeech > t.SkippedVideoSpeech)
 	if !voice && (!a.ocr.Peek() || t.PendingScreen <= t.SkippedScreen) {
 		return
 	}

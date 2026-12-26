@@ -3,6 +3,7 @@ package extract
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -48,6 +49,46 @@ func hasProseLanguage(path string) bool {
 	return false
 }
 
+func isRichDocumentExt(ext string) bool {
+	switch ext {
+	case ".docx", ".xlsx", ".pptx", ".epub":
+		return true
+	default:
+		return false
+	}
+}
+
+// Extensions that Linguist may map to markup/data/programming languages, but
+// which represent sidecar media tracks, vector/3D graphics, lockfiles, or
+// binary/container formats that should not be indexed as standalone documents.
+var nonDocumentExts = map[string]bool{
+	".srt": true, ".vtt": true, ".ass": true, ".ssa": true, ".lrc": true,
+	".svg": true, ".eps": true, ".ps": true, ".ai": true,
+	".stl": true, ".obj": true, ".mtl": true, ".gltf": true, ".dae": true, ".ply": true,
+	".plist": true, ".nib": true, ".xib": true, ".storyboard": true,
+	".lock": true, ".sum": true,
+	".doc": true, ".xls": true, ".ppt": true, ".rtf": true, ".pages": true, ".numbers": true, ".key": true,
+	".mobi": true, ".azw": true, ".azw3": true, ".djvu": true, ".chm": true,
+	".zip": true, ".tar": true, ".gz": true, ".bz2": true, ".xz": true, ".7z": true, ".rar": true, ".zst": true,
+	".dmg": true, ".pkg": true, ".iso": true, ".exe": true, ".msi": true, ".apk": true, ".ipa": true,
+	".dll": true, ".so": true, ".dylib": true, ".a": true, ".o": true, ".wasm": true, ".class": true, ".jar": true,
+	".bin": true, ".dat": true, ".db": true, ".sqlite": true, ".sqlite3": true,
+	".ttf": true, ".otf": true, ".woff": true, ".woff2": true, ".eot": true, ".ico": true, ".icns": true,
+}
+
+func hasRecognizedTextLanguage(base, ext string) bool {
+	if len(ext) < 2 || len(ext) > 12 || nonDocumentExts[ext] {
+		return false
+	}
+	for _, lang := range enry.GetLanguagesByExtension(base, nil, nil) {
+		switch enry.GetLanguageType(lang) {
+		case enry.Programming, enry.Markup, enry.Data, enry.Prose:
+			return true
+		}
+	}
+	return false
+}
+
 // IsSemantic reports whether a file should receive semantic embeddings.
 // Programming, data, markup, log, and configuration files remain full-text
 // searchable via FTS5 without spending model inference time on them.
@@ -57,7 +98,7 @@ func IsSemantic(path string) bool {
 		return true
 	case Document:
 		ext := strings.ToLower(filepath.Ext(path))
-		if ext == ".docx" || ext == ".mdx" {
+		if isRichDocumentExt(ext) || ext == ".mdx" {
 			return true
 		}
 		if ext == ".log" || enry.IsConfiguration(path) {
@@ -81,7 +122,7 @@ func IsVendorPath(relPath string) bool {
 
 func isNonProseDocument(path string) bool {
 	ext := strings.ToLower(filepath.Ext(path))
-	return ext != ".docx" && !IsSemantic(path)
+	return !isRichDocumentExt(ext) && !IsSemantic(path)
 }
 
 // IsSmallImage reports whether an image's decoded dimensions are smaller than
@@ -114,8 +155,10 @@ func Permanent(err error) bool {
 }
 
 func Kind(path string) string {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".mdx", ".markdown", ".txt", ".log", ".csv", ".tsv", ".json", ".yaml", ".yml", ".toml", ".xml", ".go", ".py", ".js", ".ts", ".rs", ".docx":
+	ext := strings.ToLower(filepath.Ext(path))
+	switch ext {
+	case ".md", ".mdx", ".markdown", ".txt", ".log", ".csv", ".tsv", ".json", ".yaml", ".yml", ".toml", ".xml",
+		".go", ".py", ".js", ".ts", ".rs", ".docx", ".xlsx", ".pptx", ".epub":
 		return Document
 	case ".pdf":
 		return PDF
@@ -126,6 +169,9 @@ func Kind(path string) string {
 	case ".mp4", ".m4v", ".mov", ".mkv", ".avi", ".webm", ".mpg", ".mpeg", ".m2ts", ".3gp", ".flv", ".wmv":
 		return Video
 	default:
+		if hasRecognizedTextLanguage(filepath.Base(path), ext) {
+			return Document
+		}
 		return Other
 	}
 }
@@ -142,9 +188,16 @@ func (r *Reader) Read(ctx context.Context, path string) ([]Page, error) {
 		}
 		body, err = r.image(ctx, path)
 	case Document:
-		if strings.EqualFold(filepath.Ext(path), ".docx") {
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".docx":
 			body, err = docx(path)
-		} else {
+		case ".xlsx":
+			return xlsx(ctx, path)
+		case ".pptx":
+			return pptx(ctx, path)
+		case ".epub":
+			return epub(ctx, path)
+		default:
 			var f *os.File
 			f, err = os.Open(path)
 			if err == nil {
@@ -159,7 +212,7 @@ func (r *Reader) Read(ctx context.Context, path string) ([]Page, error) {
 				if err != nil {
 					return nil, err
 				}
-				if nonProse && (int64(len(raw)) > limit || enry.IsGenerated(path, raw)) {
+				if nonProse && (int64(len(raw)) > limit || bytes.IndexByte(raw, 0) >= 0 || !utf8.Valid(raw) || enry.IsGenerated(path, raw)) {
 					return nil, nil
 				}
 				if len(raw) > maxText {

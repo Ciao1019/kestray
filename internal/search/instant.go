@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"crypto/sha256"
 	"reflect"
 	"strings"
 	"sync"
@@ -98,6 +99,40 @@ func (c *queryCache) embed(ctx context.Context, encoder Encoder, query string) (
 	if err == nil && ctx.Err() == nil {
 		c.mu.Lock()
 		c.encoder, c.query, c.vector, c.expires = encoder, query, v, time.Now().Add(30*time.Second)
+		c.mu.Unlock()
+	}
+	return v, err
+}
+
+// Cache only the last query image vector so layering kind/path/time filters
+// onto an attached image stays instantaneous without re-encoding pixels.
+type imageQueryCache struct {
+	mu      sync.Mutex
+	encoder Encoder
+	digest  [32]byte
+	vector  embedding.Vector
+	expires time.Time
+}
+
+func (c *imageQueryCache) embed(ctx context.Context, encoder Encoder, mime string, data []byte) (embedding.Vector, error) {
+	if err := ctx.Err(); err != nil {
+		return embedding.Vector{}, err
+	}
+	sum := sha256.Sum256(data)
+	comparable := reflect.ValueOf(encoder).Comparable()
+	if comparable {
+		c.mu.Lock()
+		if c.encoder == encoder && c.digest == sum && time.Now().Before(c.expires) {
+			v := c.vector
+			c.mu.Unlock()
+			return v, nil
+		}
+		c.mu.Unlock()
+	}
+	v, err := encoder.Media(ctx, mime, data)
+	if err == nil && ctx.Err() == nil && comparable {
+		c.mu.Lock()
+		c.encoder, c.digest, c.vector, c.expires = encoder, sum, v, time.Now().Add(60*time.Second)
 		c.mu.Unlock()
 	}
 	return v, err

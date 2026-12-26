@@ -130,11 +130,11 @@ func (a *client) closePeek() {
 }
 
 func (a *client) searchActive() bool {
-	return strings.TrimSpace(a.query.Get()) != "" || a.kind.Get() != "" || a.browsingRecent.Get()
+	return strings.TrimSpace(a.query.Get()) != "" || a.kind.Get() != "" || a.imageQuery.Get() != nil || a.browsingRecent.Get()
 }
 
 func (a *client) searchActivePeek() bool {
-	return a.popupVisible.Peek() && (strings.TrimSpace(a.query.Peek()) != "" || a.kind.Peek() != "" || a.browsingRecent.Peek())
+	return a.popupVisible.Peek() && (strings.TrimSpace(a.query.Peek()) != "" || a.kind.Peek() != "" || a.imageQuery.Peek() != nil || a.browsingRecent.Peek())
 }
 
 func (a *client) popupExpanded() bool {
@@ -142,7 +142,7 @@ func (a *client) popupExpanded() bool {
 }
 
 func (a *client) popupExpandedPeek() bool {
-	return a.popupVisible.Peek() && (strings.TrimSpace(a.query.Peek()) != "" || a.kind.Peek() != "" || a.browsingRecent.Peek() || a.pickerOpen.Peek() || a.inPeekPeek())
+	return a.popupVisible.Peek() && (strings.TrimSpace(a.query.Peek()) != "" || a.kind.Peek() != "" || a.imageQuery.Peek() != nil || a.browsingRecent.Peek() || a.pickerOpen.Peek() || a.inPeekPeek())
 }
 
 func (a *client) collapseOrHidePopup() {
@@ -157,6 +157,14 @@ func (a *client) collapseOrHidePopup() {
 	}
 	if a.query.Peek() != "" {
 		a.query.Set("")
+		if a.kind.Peek() == "" && a.imageQuery.Peek() == nil {
+			a.browsingRecent.Set(false)
+		}
+		a.focusActiveInput()
+		return
+	}
+	if a.imageQuery.Peek() != nil {
+		a.imageQuery.Set(nil)
 		if a.kind.Peek() == "" {
 			a.browsingRecent.Set(false)
 		}
@@ -397,6 +405,15 @@ func (a *client) onPopupKey(e ui.KeyEvent) bool {
 		return a.onPeekKey(e)
 	}
 	switch {
+	case e.Key == ui.KeyV && e.Mods == ui.Cmd:
+		if a.tryPasteImageFromClipboard() {
+			return true
+		}
+	case e.Key == ui.KeyBackspace && e.Mods == 0:
+		if a.query.Peek() == "" && a.imageQuery.Peek() != nil {
+			a.clearQueryImage()
+			return true
+		}
 	case e.Key == ui.KeyRight && e.Mods == 0:
 		if a.input != nil && a.popupExpandedPeek() {
 			start, end := a.input.TextSelection()
@@ -534,24 +551,26 @@ func (a *client) popupView() {
 
 	type queryState struct {
 		q, k   string
+		img    *queryImage
 		recent bool
 	}
 	ui.Watch(func() queryState {
-		return queryState{a.query.Get(), a.kind.Get(), a.browsingRecent.Get()}
+		return queryState{a.query.Get(), a.kind.Get(), a.imageQuery.Get(), a.browsingRecent.Get()}
 	}, func(state, prev queryState) {
 		if state != prev {
 			a.cancelPopupRun()
 		}
-		searchOpen := strings.TrimSpace(state.q) != "" || state.k != "" || state.recent
+		searchOpen := strings.TrimSpace(state.q) != "" || state.k != "" || state.img != nil || state.recent
 		_, hasCalc := search.EvalCalc(state.q)
 		if !searchOpen {
 			a.clearSearch()
-		} else if state != prev && (a.index != nil || a.listApps != nil || a.enableCommands || hasCalc) {
+		} else if state != prev && (a.index != nil || a.listApps != nil || a.enableCommands || hasCalc || state.img != nil) {
 			a.requestSearch()
 		}
 	})
 
 	// Fallback window shortcuts when input has not taken the key.
+	ui.Shortcut(ui.Cmd, ui.KeyV, func() { _ = a.tryPasteImageFromClipboard() })
 	ui.Shortcut(ui.Cmd, ui.KeyK, a.focusActiveInput)
 	ui.Shortcut(ui.Cmd, ui.KeyComma, a.showSettings)
 	ui.Shortcut(ui.Cmd, ui.KeyR, a.refresh)
@@ -762,7 +781,19 @@ func (a *client) popupEmpty() {
 	).Children(func() {
 		ui.Text(func() string {
 			if a.searching.Get() {
+				if a.imageQuery.Get() != nil {
+					return "正在按画面检索…"
+				}
 				return "正在检索…"
+			}
+			if a.imageQuery.Get() != nil {
+				if m := a.loading.Get(); m != "" {
+					return m
+				}
+				if a.server.Get() == nil {
+					return "以图搜图需要开启本地语义搜索"
+				}
+				return "没有找到画面相近的文件"
 			}
 			if a.kind.Get() == search.App {
 				return "没有找到匹配的应用程序"
@@ -777,7 +808,16 @@ func (a *client) popupEmpty() {
 		}).Style(s.FontSize(13.5), s.FontWeight(s.Semibold), s.TextColor(qaText))
 		ui.Text(func() string {
 			if a.searching.Get() {
+				if a.imageQuery.Get() != nil {
+					return "正在比对本机图片与视频画面向量"
+				}
 				return "正在查询本机索引"
+			}
+			if a.imageQuery.Get() != nil {
+				if a.server.Get() == nil {
+					return "在「设置 › 搜索与识别」中开启语义搜索后，即可粘贴、拖入或选图检索"
+				}
+				return "可尝试切换类型筛选，或等待目标文件夹完成语义向量生成"
 			}
 			if a.choosing.Get() {
 				return "打开设置与索引进度窗口即可选择文件夹并开始索引"
@@ -787,14 +827,19 @@ func (a *client) popupEmpty() {
 			}
 			return "试试更短的关键词，或按 Tab 切换检索类型"
 		}).Style(s.FontSize(12), s.TextColor(qaSubtle))
-		ui.Show(a.choosing, func() {
+		ui.Show(func() bool {
+			return a.choosing.Get() || (a.imageQuery.Get() != nil && a.server.Get() == nil && a.loading.Get() == "")
+		}, func() {
 			btn := ui.Button("打开设置与索引进度").
 				Style(
 					s.Padding(5, 12), s.Radius(9),
 					s.BorderWidth(1), s.BorderColor(qaBorder),
 					s.Background(qaKbdBg), s.TextColor(qaText), s.FontSize(12),
 				).
-				OnClick(a.showSettings)
+				OnClick(func() {
+					a.selectSection("ai")
+					a.showSettings()
+				})
 			btn.KeepFocus()
 		})
 	})

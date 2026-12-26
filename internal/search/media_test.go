@@ -347,3 +347,84 @@ func TestVideoSidecarSubtitlesAndWholeMachineAudio(t *testing.T) {
 	}
 	matches(t, x, "产品路线", extract.Audio, 1)
 }
+
+func TestOptInSubtitlelessVideoAudioTranscription(t *testing.T) {
+	x, root := tempIndex(t)
+	ctx := t.Context()
+
+	subVideo := filepath.Join(root, "movie_with_sub.mp4")
+	subSRT := filepath.Join(root, "movie_with_sub.srt")
+	rawVideo := filepath.Join(root, "meeting_recording.mp4")
+	mutedVideo := filepath.Join(root, "silent_screen.mp4")
+	check(t, os.WriteFile(subVideo, []byte("stub"), 0600))
+	check(t, os.WriteFile(subSRT, []byte("1\n00:00:04,000 --> 00:00:07,000\n已有外挂字幕台词\n"), 0600))
+	check(t, os.WriteFile(rawVideo, []byte("stub"), 0600))
+	check(t, os.WriteFile(mutedVideo, []byte("stub"), 0600))
+
+	_, err := scan(ctx, x)
+	check(t, err)
+
+	// Default is off: no video enters video speech transcription.
+	if on, err := x.VideoSpeechEnabled(ctx); err != nil || on {
+		t.Fatalf("expected video speech default off, got %v %v", on, err)
+	}
+	totals, err := x.Totals(ctx)
+	check(t, err)
+	if totals.PendingVideoSpeech != 0 {
+		t.Fatalf("expected 0 pending video speech when disabled, got %+v", totals)
+	}
+
+	// Enable video speech transcription: existing videos are queued, and videos
+	// with subtitles must skip Whisper while subtitle-less videos transcribe.
+	check(t, x.SetVideoSpeechEnabled(ctx, true))
+	totals, err = x.Totals(ctx)
+	check(t, err)
+	if totals.PendingVideoSpeech != 3 {
+		t.Fatalf("expected 3 videos queued before subtitle check, got %+v", totals)
+	}
+
+	var transcribed []string
+	fn := testSpeech(func(ctx context.Context, path string, visit func(int64, int64, string) error) error {
+		transcribed = append(transcribed, filepath.Base(path))
+		if filepath.Base(path) == "silent_screen.mp4" {
+			return extract.ErrNoAudio
+		}
+		return visit(15000, 19500, "下周三发布桌面搜索新版本")
+	})
+	_, err = x.IndexMedia(ctx, fn, nil)
+	check(t, err)
+
+	// movie_with_sub.mp4 had sidecar subtitles, so Whisper must NOT be called on it.
+	for _, name := range transcribed {
+		if name == "movie_with_sub.mp4" {
+			t.Fatalf("expected subtitled video to skip Whisper transcription, got calls %v", transcribed)
+		}
+	}
+	if len(transcribed) != 2 {
+		t.Fatalf("expected Whisper to inspect 2 subtitle-less videos, got %v", transcribed)
+	}
+
+	totals, err = x.Totals(ctx)
+	check(t, err)
+	if totals.PendingVideoSpeech != 0 || totals.SkippedVideoSpeech != 0 || totals.PendingSpeech != 0 {
+		t.Fatalf("expected video speech queue drained cleanly, got %+v", totals)
+	}
+
+	subHits := matches(t, x, "已有外挂字幕台词", extract.Video, 1)
+	if subHits[0].Source != "subtitle" {
+		t.Fatalf("expected subtitle hit, got %+v", subHits[0])
+	}
+	voiceHits := matches(t, x, "发布桌面搜索新版本", extract.Video, 1)
+	if voiceHits[0].Source != "transcript" || voiceHits[0].Start != 15000 || voiceHits[0].Location() != "语音文字 · 00:15 – 00:19" {
+		t.Fatalf("unexpected video transcript hit: %+v (%s)", voiceHits[0], voiceHits[0].Location())
+	}
+
+	// Newly added video while setting is enabled automatically receives videoSpeechTrack.
+	newVideo := filepath.Join(root, "new_clip.mp4")
+	check(t, os.WriteFile(newVideo, []byte("stub"), 0600))
+	_, err = x.SyncDirectory(ctx, root, root)
+	check(t, err)
+	if pending, err := x.PendingSpeech(ctx); err != nil || !pending {
+		t.Fatalf("expected newly synced video to mark PendingSpeech=true, got %v %v", pending, err)
+	}
+}

@@ -205,9 +205,16 @@ func (a *client) popupPanel(c *ui.Context) {
 				return popupWidth
 			}),
 			s.Height(height.Get), s.NoShrink(true), s.Radius(popupRadius),
-			s.BorderWidth(1), ui.BorderGradient(glassRim), s.Overflow(s.Clip),
+			s.BorderWidth(1), ui.BorderGradient(glassRim),
+			s.When(a.fileDropOver.Get, s.BorderWidth(1.5), s.BorderColor(qaMarkText)),
+			s.Overflow(s.Clip),
 			popupMaterial(c),
-		).Children(func() {
+		).OnFileDragOver(func(over bool) {
+			a.fileDropOver.Set(over)
+		}).OnFileDrop(func(files []string) {
+			a.fileDropOver.Set(false)
+			a.handleDroppedFiles(files)
+		}).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true),
 				s.Y(func() float32 { return 4 * (1 - fade.Get()) }),
 			).Children(func() {
