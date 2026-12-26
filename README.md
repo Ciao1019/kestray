@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="design/logo/v2/kestray-horizontal.png" width="380" alt="Kestray logo">
-
-**重新想象本地桌面搜索：纯 Go 原生触感，一句话、一段录音、一帧字幕，毫秒直达。**
+<img src="docs/images/readme/intro-zh-CN.svg" width="840" alt="Kestray — 纯 Go 打造的本地全能桌面搜索">
 
 简体中文 · [English](README.en.md)
 

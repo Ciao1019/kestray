@@ -1,0 +1,760 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 400" width="920" height="400" role="img" aria-label="Kestray — 纯 Go 打造的本地全能桌面搜索">
+<title>Kestray — 纯 Go 打造的本地全能桌面搜索</title>
+<defs>
+  <clipPath id="cardClip">
+    <rect x="1" y="1" width="918" height="398" rx="30"/>
+  </clipPath>
+  <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#F6F3EC"/>
+    <stop offset="100%" stop-color="#F1EDE5"/>
+  </linearGradient>
+  <linearGradient id="stickerWhite" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#F2EFE9"/>
+  </linearGradient>
+  <linearGradient id="kestrelCrown" x1="0.2" y1="0" x2="0.8" y2="1">
+    <stop offset="0%" stop-color="#7693BA"/>
+    <stop offset="60%" stop-color="#637FA6"/>
+    <stop offset="100%" stop-color="#536C91"/>
+  </linearGradient>
+  <linearGradient id="kestrelFace" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF0CB"/>
+    <stop offset="100%" stop-color="#F6D99A"/>
+  </linearGradient>
+  <linearGradient id="kestrelCheek" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#37548A"/>
+    <stop offset="100%" stop-color="#273D66"/>
+  </linearGradient>
+  <linearGradient id="kestrelBeak" x1="0" y1="0" x2="0.8" y2="1">
+    <stop offset="0%" stop-color="#FFCA4A"/>
+    <stop offset="60%" stop-color="#FFAE23"/>
+    <stop offset="100%" stop-color="#EC8E10"/>
+  </linearGradient>
+  <filter id="stickerShadow" x="-30%" y="-30%" width="160%" height="170%">
+    <feDropShadow dx="-5" dy="8" stdDeviation="6" flood-color="#181715" flood-opacity="0.16"/>
+  </filter>
+  <filter id="miniShadow" x="-35%" y="-35%" width="170%" height="180%">
+    <feDropShadow dx="-3.5" dy="6.5" stdDeviation="4.5" flood-color="#181715" flood-opacity="0.14"/>
+  </filter>
+</defs>
+<style>
+  .serif {
+    font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  }
+  .sans {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+
+  .heroCard {
+    opacity: 0;
+    animation: heroFade 0.72s cubic-bezier(0.22, 1, 0.36, 1) 2.26s forwards;
+  }
+  @keyframes heroFade {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  .mini {
+    animation-duration: 2.5s;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    animation-fill-mode: both;
+  }
+  .mini-searchbar { animation-name: mini-searchbar; }
+  .mini-doc { animation-name: mini-doc; }
+  .mini-magnifier { animation-name: mini-magnifier; }
+  .mini-mic { animation-name: mini-mic; }
+  .mini-star { animation-name: mini-star; }
+  .mini-video { animation-name: mini-video; }
+  .mini-bolt { animation-name: mini-bolt; }
+  .mini-lock { animation-name: mini-lock; }
+  .mini-cursor { animation-name: mini-cursor; }
+
+@keyframes mini-searchbar {
+  0%, 0% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-56deg) scale(0.08);
+  }
+  3.2% {
+    opacity: 1;
+  }
+  16.8% {
+    opacity: 1;
+    transform: translate(4.28px, -126.26px) rotate(1deg) scale(1.09);
+  }
+  25.6% {
+    opacity: 1;
+    transform: translate(4px, -118px) rotate(-4deg) scale(1);
+  }
+  46% {
+    opacity: 1;
+    transform: translate(4px, -122px) rotate(-1.5deg) scale(1);
+  }
+  71.2% {
+    opacity: 1;
+    transform: translate(4px, -118px) rotate(-4deg) scale(1);
+  }
+  76.8% {
+    opacity: 1;
+    transform: translate(4.32px, -127.44px) rotate(-12deg) scale(1.04);
+  }
+  93.6%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(114deg) scale(0.05);
+  }
+}
+
+@keyframes mini-doc {
+  0%, 1.6% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(41deg) scale(0.08);
+  }
+  4.8% {
+    opacity: 1;
+  }
+  18.4% {
+    opacity: 1;
+    transform: translate(-205.44px, -87.74px) rotate(-16deg) scale(1.09);
+  }
+  27.2% {
+    opacity: 1;
+    transform: translate(-192px, -82px) rotate(-11deg) scale(1);
+  }
+  49.2% {
+    opacity: 1;
+    transform: translate(-192px, -78px) rotate(-13.5deg) scale(1);
+  }
+  72.4% {
+    opacity: 1;
+    transform: translate(-192px, -82px) rotate(-11deg) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-207.36px, -88.56px) rotate(-19deg) scale(1.04);
+  }
+  94.8%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-129deg) scale(0.05);
+  }
+}
+
+@keyframes mini-magnifier {
+  0%, 3.2% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-42deg) scale(0.08);
+  }
+  6.4% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-173.34px, 6.42px) rotate(15deg) scale(1.09);
+  }
+  28.8% {
+    opacity: 1;
+    transform: translate(-162px, 6px) rotate(10deg) scale(1);
+  }
+  52.4% {
+    opacity: 1;
+    transform: translate(-162px, 2px) rotate(12.5deg) scale(1);
+  }
+  71.2% {
+    opacity: 1;
+    transform: translate(-162px, 6px) rotate(10deg) scale(1);
+  }
+  76.8% {
+    opacity: 1;
+    transform: translate(-174.96px, 6.48px) rotate(2deg) scale(1.04);
+  }
+  93.6%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(128deg) scale(0.05);
+  }
+}
+
+@keyframes mini-mic {
+  0%, 4.8% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(38deg) scale(0.08);
+  }
+  8% {
+    opacity: 1;
+  }
+  21.6% {
+    opacity: 1;
+    transform: translate(-314.58px, 36.38px) rotate(-19deg) scale(1.09);
+  }
+  30.4% {
+    opacity: 1;
+    transform: translate(-294px, 34px) rotate(-14deg) scale(1);
+  }
+  46% {
+    opacity: 1;
+    transform: translate(-294px, 38px) rotate(-16.5deg) scale(1);
+  }
+  72.4% {
+    opacity: 1;
+    transform: translate(-294px, 34px) rotate(-14deg) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-317.52px, 36.72px) rotate(-22deg) scale(1.04);
+  }
+  94.8%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-132deg) scale(0.05);
+  }
+}
+
+@keyframes mini-star {
+  0%, 6.4% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-43deg) scale(0.08);
+  }
+  9.6% {
+    opacity: 1;
+  }
+  23.2% {
+    opacity: 1;
+    transform: translate(-145.52px, 115.56px) rotate(14deg) scale(1.09);
+  }
+  32% {
+    opacity: 1;
+    transform: translate(-136px, 108px) rotate(9deg) scale(1);
+  }
+  49.2% {
+    opacity: 1;
+    transform: translate(-136px, 104px) rotate(11.5deg) scale(1);
+  }
+  71.2% {
+    opacity: 1;
+    transform: translate(-136px, 108px) rotate(9deg) scale(1);
+  }
+  76.8% {
+    opacity: 1;
+    transform: translate(-146.88px, 116.64px) rotate(1deg) scale(1.04);
+  }
+  93.6%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(127deg) scale(0.05);
+  }
+}
+
+@keyframes mini-video {
+  0%, 3.2% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(60deg) scale(0.08);
+  }
+  6.4% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(175.48px, 2.14px) rotate(3deg) scale(1.09);
+  }
+  28.8% {
+    opacity: 1;
+    transform: translate(164px, 2px) rotate(8deg) scale(1);
+  }
+  52.4% {
+    opacity: 1;
+    transform: translate(164px, 6px) rotate(5.5deg) scale(1);
+  }
+  71.2% {
+    opacity: 1;
+    transform: translate(164px, 2px) rotate(8deg) scale(1);
+  }
+  76.8% {
+    opacity: 1;
+    transform: translate(177.12px, 2.16px) rotate(0deg) scale(1.04);
+  }
+  93.6%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-110deg) scale(0.05);
+  }
+}
+
+@keyframes mini-bolt {
+  0%, 1.6% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-39deg) scale(0.08);
+  }
+  4.8% {
+    opacity: 1;
+  }
+  18.4% {
+    opacity: 1;
+    transform: translate(209.72px, -89.88px) rotate(18deg) scale(1.09);
+  }
+  27.2% {
+    opacity: 1;
+    transform: translate(196px, -84px) rotate(13deg) scale(1);
+  }
+  49.2% {
+    opacity: 1;
+    transform: translate(196px, -88px) rotate(15.5deg) scale(1);
+  }
+  72.4% {
+    opacity: 1;
+    transform: translate(196px, -84px) rotate(13deg) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(211.68px, -90.72px) rotate(5deg) scale(1.04);
+  }
+  94.8%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(131deg) scale(0.05);
+  }
+}
+
+@keyframes mini-lock {
+  0%, 6.4% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(42deg) scale(0.08);
+  }
+  9.6% {
+    opacity: 1;
+  }
+  23.2% {
+    opacity: 1;
+    transform: translate(145.52px, 113.42px) rotate(-15deg) scale(1.09);
+  }
+  32% {
+    opacity: 1;
+    transform: translate(136px, 106px) rotate(-10deg) scale(1);
+  }
+  49.2% {
+    opacity: 1;
+    transform: translate(136px, 110px) rotate(-12.5deg) scale(1);
+  }
+  71.2% {
+    opacity: 1;
+    transform: translate(136px, 106px) rotate(-10deg) scale(1);
+  }
+  76.8% {
+    opacity: 1;
+    transform: translate(146.88px, 114.48px) rotate(-18deg) scale(1.04);
+  }
+  93.6%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-128deg) scale(0.05);
+  }
+}
+
+@keyframes mini-cursor {
+  0%, 4.8% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(-67deg) scale(0.08);
+  }
+  8% {
+    opacity: 1;
+  }
+  21.6% {
+    opacity: 1;
+    transform: translate(312.44px, 29.96px) rotate(-10deg) scale(1.09);
+  }
+  30.4% {
+    opacity: 1;
+    transform: translate(292px, 28px) rotate(-15deg) scale(1);
+  }
+  46% {
+    opacity: 1;
+    transform: translate(292px, 24px) rotate(-12.5deg) scale(1);
+  }
+  72.4% {
+    opacity: 1;
+    transform: translate(292px, 28px) rotate(-15deg) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(315.36px, 30.24px) rotate(-23deg) scale(1.04);
+  }
+  94.8%, 100% {
+    opacity: 0;
+    transform: translate(0px, 0px) rotate(103deg) scale(0.05);
+  }
+}
+
+  .pill {
+    animation-duration: 2.8s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-fill-mode: both;
+  }
+  .pill-0 { animation-name: pill-0; }
+  .pill-1 { animation-name: pill-1; }
+  .pill-2 { animation-name: pill-2; }
+  .pill-3 { animation-name: pill-3; }
+  .pill-4 { animation-name: pill-4; }
+  .pill-5 { animation-name: pill-5; }
+  .pill-6 { animation-name: pill-6; }
+  .pill-7 { animation-name: pill-7; }
+  .pill-8 { animation-name: pill-8; }
+  .pill-9 { animation-name: pill-9; }
+
+@keyframes pill-0 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(37.39px, 6.8px) rotate(10.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(123.96px, 22.56px) rotate(10.31deg) scale(1.25, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(162.33px, 29.54px) rotate(10.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-1 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(26.25px, 27.48px) rotate(46.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(94.63px, 99.07px) rotate(46.31deg) scale(1, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(125.02px, 130.89px) rotate(46.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-2 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(5.08px, 37.66px) rotate(82.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(19.8px, 146.67px) rotate(82.31deg) scale(1.25, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26.35px, 195.23px) rotate(82.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-3 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(-18.02px, 33.45px) rotate(118.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-59.76px, 110.93px) rotate(118.31deg) scale(1, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-78.26px, 145.26px) rotate(118.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-4 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(-34.24px, 16.47px) rotate(154.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-123.46px, 59.38px) rotate(154.31deg) scale(1.25, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-163.11px, 78.45px) rotate(154.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-5 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(-37.39px, -6.8px) rotate(190.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-145.61px, -26.5px) rotate(190.31deg) scale(1, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-193.82px, -35.27px) rotate(190.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-6 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(-26.25px, -27.48px) rotate(226.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-87.03px, -91.11px) rotate(226.31deg) scale(1.25, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-113.97px, -119.32px) rotate(226.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-7 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(-5.08px, -37.66px) rotate(262.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-18.32px, -135.77px) rotate(262.31deg) scale(1, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-24.21px, -179.37px) rotate(262.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-8 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(18.02px, -33.45px) rotate(298.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(70.2px, -130.29px) rotate(298.31deg) scale(1.25, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(93.44px, -173.43px) rotate(298.31deg) scale(0.15, 0.55);
+  }
+}
+
+@keyframes pill-9 {
+  0%, 76.5% {
+    opacity: 0;
+    transform: translate(34.24px, -16.47px) rotate(334.31deg) scale(0.1, 0.7);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(113.55px, -54.61px) rotate(334.31deg) scale(1, 0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(148.69px, -71.52px) rotate(334.31deg) scale(0.15, 0.55);
+  }
+}
+
+  .mascotFly {
+    animation: mascotJourney 3.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+  @keyframes mascotJourney {
+    0% {
+      opacity: 0;
+      transform: translate(0px, 16px) rotate(-22deg) scale(0.18);
+    }
+    4% {
+      opacity: 1;
+    }
+    14% {
+      opacity: 1;
+      transform: translate(0px, -6px) rotate(4deg) scale(1.09);
+    }
+    21% {
+      opacity: 1;
+      transform: translate(0px, 0px) rotate(0deg) scale(1);
+    }
+    34% {
+      transform: translate(0px, -6px) rotate(2.4deg) scale(1);
+    }
+    47% {
+      transform: translate(0px, 0px) rotate(-1.5deg) scale(1);
+    }
+    56% {
+      transform: translate(0px, 10px) rotate(-8deg) scale(1.13, 0.87);
+    }
+    60% {
+      transform: translate(0px, -12px) rotate(-2deg) scale(0.95, 1.07);
+    }
+    71% {
+      transform: translate(168.36px, -117px) rotate(14deg) scale(0.68);
+    }
+    82% {
+      transform: translate(276px, -110px) rotate(7deg) scale(0.42);
+    }
+    86% {
+      transform: translate(276px, -107px) rotate(11deg) scale(0.46, 0.38);
+    }
+    91% {
+      transform: translate(276px, -112px) rotate(5deg) scale(0.40, 0.44);
+    }
+    100% {
+      opacity: 1;
+      transform: translate(276px, -110px) rotate(7deg) scale(0.42);
+    }
+  }
+
+  .mascotBreath {
+    animation: gentleBreath 3.4s ease-in-out 3.8s infinite;
+  }
+  @keyframes gentleBreath {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-2.2px) rotate(1.6deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mini, .pill { display: none !important; }
+    .heroCard { animation: none !important; opacity: 1 !important; }
+    .mascotFly {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: translate(276px, -110px) rotate(7deg) scale(0.42) !important;
+    }
+    .mascotBreath { animation: none !important; }
+  }
+</style>
+
+<g clip-path="url(#cardClip)">
+  <!-- Warm paper card background (#F1EDE5 matching kestray.wl.do) -->
+  <rect x="0" y="0" width="920" height="400" rx="30" fill="url(#cardBg)"/>
+  <rect x="1" y="1" width="918" height="398" rx="29" fill="none" stroke="#E2DBD0" stroke-width="1.2"/>
+
+  <!-- Act 3 final resting state: headline, divider & origin quote -->
+  <g class="heroCard" data-lang="zh">
+    <text x="460" y="162" text-anchor="middle" font-size="44" font-weight="600" letter-spacing="-0.5" fill="#141311" class="serif">纯 Go 打造的本地全能桌面搜索</text>
+
+    <line x1="76" y1="194" x2="844" y2="194" stroke="#DDD6C9" stroke-width="1"/>
+
+    <g transform="translate(460, 224)">
+      <g transform="translate(-44, -5)">
+        <path d="M6 10.7C5.8 10.7 5.5 10.6 5.3 10.4L1.4 6.6C0.1 5.4 0.1 3.3 1.4 2C2.5 0.9 4.3 0.9 5.5 2L6 2.5L6.5 2C7.7 0.9 9.5 0.9 10.6 2C11.9 3.3 11.9 5.4 10.6 6.6L6.7 10.4C6.5 10.6 6.2 10.7 6 10.7Z" fill="#BE123C"/>
+      </g>
+      <text x="-26" y="4" text-anchor="start" font-size="12.5" font-weight="600" letter-spacing="0.08em" fill="#BE123C" class="sans">初心与起源</text>
+    </g>
+
+    <g>
+      <text x="460" y="266" text-anchor="middle" font-size="19" fill="#2A2724" class="serif">“我们受够了为了找一句原话、一张旧截图或一帧字幕，在无数窗</text>
+      <text x="460" y="299" text-anchor="middle" font-size="19" fill="#2A2724" class="serif">口和云盘里反复切换。于是用纯 Go 与原生 UI，把毫秒级搜索、本</text>
+      <text x="460" y="332" text-anchor="middle" font-size="19" fill="#2A2724" class="serif">地语义、录音转写和视频字幕装进同一个完全离线的小搜索框里。”</text>
+    </g>
+
+    <text x="794" y="368" text-anchor="end" font-size="14.5" font-weight="500" fill="#68625B" class="serif">—— 献给相信「好工具应该快、轻、且不碰你的隐私」的人</text>
+  </g>
+
+  <!-- Act 1 & 2: Centered 9 pure-icon white-bordered stickers & radial burst pills -->
+  <g transform="translate(460, 200)">
+    <g class="mini mini-searchbar" transform-origin="0 0">
+      <path d="M38,0.7 L36.5,7.9 L33,13.6 L30.85,15.8 L24.8,19.55 L17.55,21 L-17.25,21 L-25.45,19.3 L-32.1,14.7 L-36.5,7.9 L-38,-0.25 L-36.55,-7.8 L-33.05,-13.55 L-30.85,-15.8 L-24.8,-19.55 L-17.55,-21 L17.25,-21 L25.45,-19.3 L32.1,-14.7 L36.55,-7.8 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M29,-0.25 C28.86,-1 28.62,-3.5 28.1,-4.75 C27.58,-6 26.5,-7.6 25.55,-8.55 C24.6,-9.5 23,-10.58 21.75,-11.1 C20.5,-11.62 23.1,-11.87 17.25,-12 C11.4,-12.13 -11.4,-12.13 -17.25,-12 C-23.1,-11.87 -20.5,-11.62 -21.75,-11.1 C-23,-10.58 -24.6,-9.5 -25.55,-8.55 C-26.5,-7.6 -27.58,-6 -28.1,-4.75 C-28.62,-3.5 -28.86,-1 -29,-0.25 C-29.13,0.5 -29.13,-0.5 -29,0.25 C-28.86,1 -28.62,3.5 -28.1,4.75 C-27.58,6 -26.5,7.6 -25.55,8.55 C-24.6,9.5 -23,10.58 -21.75,11.1 C-20.5,11.62 -23.1,11.87 -17.25,12 C-11.4,12.13 11.4,12.13 17.25,12 C23.1,11.87 20.5,11.62 21.75,11.1 C23,10.58 24.6,9.5 25.55,8.55 C26.5,7.6 27.58,6 28.1,4.75 C28.62,3.5 28.86,1 29,0.25 C29.13,-0.5 29.13,0.5 29,-0.25 Z" fill="none" stroke="#222126" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M29,-0.25 C28.86,-1 28.62,-3.5 28.1,-4.75 C27.58,-6 26.5,-7.6 25.55,-8.55 C24.6,-9.5 23,-10.58 21.75,-11.1 C20.5,-11.62 23.1,-11.87 17.25,-12 C11.4,-12.13 -11.4,-12.13 -17.25,-12 C-23.1,-11.87 -20.5,-11.62 -21.75,-11.1 C-23,-10.58 -24.6,-9.5 -25.55,-8.55 C-26.5,-7.6 -27.58,-6 -28.1,-4.75 C-28.62,-3.5 -28.86,-1 -29,-0.25 C-29.13,0.5 -29.13,-0.5 -29,0.25 C-28.86,1 -28.62,3.5 -28.1,4.75 C-27.58,6 -26.5,7.6 -25.55,8.55 C-24.6,9.5 -23,10.58 -21.75,11.1 C-20.5,11.62 -23.1,11.87 -17.25,12 C-11.4,12.13 11.4,12.13 17.25,12 C23.1,11.87 20.5,11.62 21.75,11.1 C23,10.58 24.6,9.5 25.55,8.55 C26.5,7.6 27.58,6 28.1,4.75 C28.62,3.5 28.86,1 29,0.25 C29.13,-0.5 29.13,0.5 29,-0.25 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.12" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-10.25,-0.5 C-10.25,-1.1 -10.42,-1.94 -10.65,-2.5 C-10.88,-3.06 -11.37,-3.77 -11.8,-4.2 C-12.23,-4.63 -12.95,-5.12 -13.5,-5.35 C-14.05,-5.58 -14.9,-5.75 -15.5,-5.75 C-16.1,-5.75 -16.95,-5.58 -17.5,-5.35 C-18.05,-5.12 -18.77,-4.63 -19.2,-4.2 C-19.63,-3.77 -20.12,-3.06 -20.35,-2.5 C-20.58,-1.94 -20.75,-1.1 -20.75,-0.5 C-20.75,0.1 -20.58,0.94 -20.35,1.5 C-20.12,2.06 -19.63,2.77 -19.2,3.2 C-18.77,3.63 -18.05,4.12 -17.5,4.35 C-16.95,4.58 -16.1,4.75 -15.5,4.75 C-14.9,4.75 -14.05,4.58 -13.5,4.35 C-12.95,4.12 -12.23,3.63 -11.8,3.2 C-11.37,2.77 -10.88,2.06 -10.65,1.5 C-10.42,0.94 -10.25,0.1 -10.25,-0.5 Z" fill="none" stroke="#222126" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-10.25,-0.5 C-10.25,-1.1 -10.42,-1.94 -10.65,-2.5 C-10.88,-3.06 -11.37,-3.77 -11.8,-4.2 C-12.23,-4.63 -12.95,-5.12 -13.5,-5.35 C-14.05,-5.58 -14.9,-5.75 -15.5,-5.75 C-16.1,-5.75 -16.95,-5.58 -17.5,-5.35 C-18.05,-5.12 -18.77,-4.63 -19.2,-4.2 C-19.63,-3.77 -20.12,-3.06 -20.35,-2.5 C-20.58,-1.94 -20.75,-1.1 -20.75,-0.5 C-20.75,0.1 -20.58,0.94 -20.35,1.5 C-20.12,2.06 -19.63,2.77 -19.2,3.2 C-18.77,3.63 -18.05,4.12 -17.5,4.35 C-16.95,4.58 -16.1,4.75 -15.5,4.75 C-14.9,4.75 -14.05,4.58 -13.5,4.35 C-12.95,4.12 -12.23,3.63 -11.8,3.2 C-11.37,2.77 -10.88,2.06 -10.65,1.5 C-10.42,0.94 -10.25,0.1 -10.25,-0.5 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-11.5,3.5 L-8,7" fill="none" stroke="#222126" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-11.5,3.5 L-8,7" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-2,0 L14,0" fill="none" stroke="#222126" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-2,0 L14,0" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <circle cx="20" cy="0" r="2.1" fill="#F39A27"/>
+      <circle cx="19.41" cy="-0.59" r="0.63" fill="#FFD699" fill-opacity="0.7"/>
+    </g>
+    <g class="mini mini-doc" transform-origin="0 0">
+      <path d="M28.1,18.5 L26.85,23.85 L24.1,28.05 L19.55,31.3 L15.3,32.4 L-14.1,32.6 L-19.35,31.35 L-23.45,28.65 L-26.85,23.85 L-28.1,18 L-28.1,-18.6 L-26.85,-23.85 L-24.15,-27.95 L-19.35,-31.35 L-13.5,-32.6 L14.7,-32.5 L19.35,-31.35 L23.45,-28.65 L26.85,-23.95 L28.1,-18.6 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M19,-18 L18.6,-20.1 L17.4,-21.9 L15.6,-23.1 L13.5,-23.5 L-13.5,-23.5 L-15.6,-23.1 L-17.4,-21.9 L-18.6,-20.1 L-19,-18 L-19,18 L-18.6,20.1 L-17.4,21.9 L-15.6,23.1 L-13.5,23.5 L13.5,23.5 L15.6,23.1 L17.4,21.9 L18.6,20.1 L19,18 Z" fill="none" stroke="#222126" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M19,-18 L18.6,-20.1 L17.4,-21.9 L15.6,-23.1 L13.5,-23.5 L-13.5,-23.5 L-15.6,-23.1 L-17.4,-21.9 L-18.6,-20.1 L-19,-18 L-19,18 L-18.6,20.1 L-17.4,21.9 L-15.6,23.1 L-13.5,23.5 L13.5,23.5 L15.6,23.1 L17.4,21.9 L18.6,20.1 L19,18 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.18" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-10,-11 L9,-11" fill="none" stroke="#F39A27" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-10,0 L10,0" fill="none" stroke="#222126" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-10,0 L10,0" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-10,10 L6,10" fill="none" stroke="#222126" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-10,10 L6,10" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+    </g>
+    <g class="mini mini-magnifier" transform-origin="0 0">
+      <path d="M6.8,20.7 L4,19.25 L-4.2,20.2 L-12.8,18.5 L-18.2,15.6 L-22.6,11.35 L-26.75,4.2 L-28.2,-4.05 L-26.6,-12.5 L-23.6,-18.2 L-19.35,-22.6 L-12.2,-26.75 L-3.95,-28.2 L4.5,-26.6 L10.2,-23.6 L14.6,-19.35 L18.75,-12.2 L20.2,-4.2 L19.35,4.5 L20.3,6.4 L27.8,14.75 L28.8,18.45 L28.2,22.35 L26.75,25 L24.2,27.3 L21.45,28.5 L18.3,28.75 L13.35,27 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M11,-4 C11,-5.39 10.68,-7.33 10.25,-8.65 C9.82,-9.97 8.97,-11.68 8.15,-12.8 C7.33,-13.93 5.92,-15.33 4.8,-16.15 C3.67,-16.97 1.97,-17.82 0.65,-18.25 C-0.67,-18.68 -2.61,-19 -4,-19 C-5.39,-19 -7.33,-18.68 -8.65,-18.25 C-9.97,-17.82 -11.68,-16.97 -12.8,-16.15 C-13.93,-15.33 -15.33,-13.93 -16.15,-12.8 C-16.97,-11.68 -17.82,-9.97 -18.25,-8.65 C-18.68,-7.33 -19,-5.39 -19,-4 C-19,-2.61 -18.68,-0.67 -18.25,0.65 C-17.82,1.97 -16.97,3.67 -16.15,4.8 C-15.33,5.92 -13.93,7.33 -12.8,8.15 C-11.68,8.97 -9.97,9.82 -8.65,10.25 C-7.33,10.68 -5.39,11 -4,11 C-2.61,11 -0.67,10.68 0.65,10.25 C1.97,9.82 3.67,8.97 4.8,8.15 C5.92,7.33 7.33,5.92 8.15,4.8 C8.97,3.67 9.82,1.97 10.25,0.65 C10.68,-0.67 11,-2.61 11,-4 Z" fill="none" stroke="#222126" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11,-4 C11,-5.39 10.68,-7.33 10.25,-8.65 C9.82,-9.97 8.97,-11.68 8.15,-12.8 C7.33,-13.93 5.92,-15.33 4.8,-16.15 C3.67,-16.97 1.97,-17.82 0.65,-18.25 C-0.67,-18.68 -2.61,-19 -4,-19 C-5.39,-19 -7.33,-18.68 -8.65,-18.25 C-9.97,-17.82 -11.68,-16.97 -12.8,-16.15 C-13.93,-15.33 -15.33,-13.93 -16.15,-12.8 C-16.97,-11.68 -17.82,-9.97 -18.25,-8.65 C-18.68,-7.33 -19,-5.39 -19,-4 C-19,-2.61 -18.68,-0.67 -18.25,0.65 C-17.82,1.97 -16.97,3.67 -16.15,4.8 C-15.33,5.92 -13.93,7.33 -12.8,8.15 C-11.68,8.97 -9.97,9.82 -8.65,10.25 C-7.33,10.68 -5.39,11 -4,11 C-2.61,11 -0.67,10.68 0.65,10.25 C1.97,9.82 3.67,8.97 4.8,8.15 C5.92,7.33 7.33,5.92 8.15,4.8 C8.97,3.67 9.82,1.97 10.25,0.65 C10.68,-0.67 11,-2.61 11,-4 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.23" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M7,7 L19,19" fill="none" stroke="#222126" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M7,7 L19,19" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.57" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-8.25,-11.95 C-8.35,-11.89 -8.71,-11.68 -8.9,-11.55 C-9.1,-11.42 -9.36,-11.24 -9.55,-11.1 C-9.74,-10.96 -9.98,-10.76 -10.15,-10.6 C-10.32,-10.44 -10.54,-10.18 -10.7,-10 C-10.86,-9.82 -11.06,-9.59 -11.2,-9.4 C-11.34,-9.21 -11.53,-8.95 -11.65,-8.75 C-11.77,-8.55 -11.89,-8.31 -12,-8.1 C-12.11,-7.89 -12.26,-7.57 -12.35,-7.35 C-12.44,-7.13 -12.53,-6.88 -12.6,-6.65 C-12.67,-6.43 -12.77,-5.97 -12.8,-5.85" fill="none" stroke="#F39A27" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g class="mini mini-mic" transform-origin="0 0">
+      <path d="M-20.9,16.4 L-20.1,9.8 L-23.95,2.4 L-25,-4.3 L-23.75,-7.5 L-20.35,-11.55 L-18.2,-19.2 L-14.25,-24.15 L-9.75,-26.85 L-3.25,-27.9 L1.8,-26.85 L9,-23.15 L15.5,-25.2 L18.9,-25.05 L21.9,-23.65 L25,-20.35 L28.05,-14.55 L29.15,-10.3 L29.2,-4.1 L28.2,0.25 L25.45,5.65 L22.5,9.15 L20.2,10.6 L16.1,11.7 L14.2,13.15 L12.05,19.85 L9.3,23.15 L4.45,24.9 L-14.95,24.4 L-17.95,22.6 L-20.05,19.8 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M3,-12.15 C2.92,-14.09 2.8,-14.02 2.5,-14.75 C2.2,-15.48 1.56,-16.44 1,-17 C0.44,-17.56 -0.52,-18.2 -1.25,-18.5 C-1.98,-18.8 -3.42,-18.93 -3.85,-19 C-4.29,-19.07 -3.72,-19.07 -4.15,-19 C-4.58,-18.93 -6.02,-18.8 -6.75,-18.5 C-7.48,-18.2 -8.44,-17.56 -9,-17 C-9.56,-16.44 -10.2,-15.48 -10.5,-14.75 C-10.8,-14.02 -10.93,-14.09 -11,-12.15 C-11.07,-10.21 -11.07,-3.79 -11,-1.85 C-10.93,0.09 -10.8,0.02 -10.5,0.75 C-10.2,1.48 -9.56,2.44 -9,3 C-8.44,3.56 -7.48,4.2 -6.75,4.5 C-6.02,4.8 -4.58,4.92 -4.15,5 C-3.72,5.08 -4.29,5.08 -3.85,5 C-3.42,4.92 -1.98,4.8 -1.25,4.5 C-0.52,4.2 0.44,3.56 1,3 C1.56,2.44 2.2,1.48 2.5,0.75 C2.8,0.02 2.92,0.09 3,-1.85 C3.08,-3.79 3.08,-10.21 3,-12.15 Z" fill="none" stroke="#222126" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3,-12.15 C2.92,-14.09 2.8,-14.02 2.5,-14.75 C2.2,-15.48 1.56,-16.44 1,-17 C0.44,-17.56 -0.52,-18.2 -1.25,-18.5 C-1.98,-18.8 -3.42,-18.93 -3.85,-19 C-4.29,-19.07 -3.72,-19.07 -4.15,-19 C-4.58,-18.93 -6.02,-18.8 -6.75,-18.5 C-7.48,-18.2 -8.44,-17.56 -9,-17 C-9.56,-16.44 -10.2,-15.48 -10.5,-14.75 C-10.8,-14.02 -10.93,-14.09 -11,-12.15 C-11.07,-10.21 -11.07,-3.79 -11,-1.85 C-10.93,0.09 -10.8,0.02 -10.5,0.75 C-10.2,1.48 -9.56,2.44 -9,3 C-8.44,3.56 -7.48,4.2 -6.75,4.5 C-6.02,4.8 -4.58,4.92 -4.15,5 C-3.72,5.08 -4.29,5.08 -3.85,5 C-3.42,4.92 -1.98,4.8 -1.25,4.5 C-0.52,4.2 0.44,3.56 1,3 C1.56,2.44 2.2,1.48 2.5,0.75 C2.8,0.02 2.92,0.09 3,-1.85 C3.08,-3.79 3.08,-10.21 3,-12.15 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.06" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-16.3,-2.85 C-16.2,-2.49 -15.92,-1.15 -15.65,-0.45 C-15.38,0.25 -14.9,1.17 -14.5,1.8 C-14.09,2.43 -13.47,3.22 -12.95,3.75 C-12.43,4.28 -11.67,4.94 -11.05,5.35 C-10.44,5.76 -9.53,6.21 -8.85,6.5 C-8.17,6.79 -7.23,7.1 -6.5,7.25 C-5.77,7.4 -4.75,7.5 -4,7.5 C-3.25,7.5 -2.23,7.4 -1.5,7.25 C-0.77,7.1 0.17,6.79 0.85,6.5 C1.53,6.21 2.44,5.76 3.05,5.35 C3.66,4.94 4.43,4.28 4.95,3.75 C5.47,3.22 6.09,2.43 6.5,1.8 C6.91,1.17 7.38,0.25 7.65,-0.45 C7.92,-1.15 8.2,-2.49 8.3,-2.85" fill="none" stroke="#222126" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-16.3,-2.85 C-16.2,-2.49 -15.92,-1.15 -15.65,-0.45 C-15.38,0.25 -14.9,1.17 -14.5,1.8 C-14.09,2.43 -13.47,3.22 -12.95,3.75 C-12.43,4.28 -11.67,4.94 -11.05,5.35 C-10.44,5.76 -9.53,6.21 -8.85,6.5 C-8.17,6.79 -7.23,7.1 -6.5,7.25 C-5.77,7.4 -4.75,7.5 -4,7.5 C-3.25,7.5 -2.23,7.4 -1.5,7.25 C-0.77,7.1 0.17,6.79 0.85,6.5 C1.53,6.21 2.44,5.76 3.05,5.35 C3.66,4.94 4.43,4.28 4.95,3.75 C5.47,3.22 6.09,2.43 6.5,1.8 C6.91,1.17 7.38,0.25 7.65,-0.45 C7.92,-1.15 8.2,-2.49 8.3,-2.85" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.01" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-4,7.5 L-4,16" fill="none" stroke="#222126" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-4,7.5 L-4,16" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.01" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-12,16 L4,16" fill="none" stroke="#222126" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-12,16 L4,16" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.06" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M12.95,-1.65 C13.06,-1.79 13.46,-2.26 13.65,-2.55 C13.85,-2.84 14.1,-3.28 14.25,-3.6 C14.4,-3.92 14.55,-4.36 14.65,-4.7 C14.75,-5.04 14.85,-5.51 14.9,-5.85 C14.95,-6.2 15,-6.66 15,-7 C15,-7.35 14.95,-7.81 14.9,-8.15 C14.85,-8.5 14.75,-8.96 14.65,-9.3 C14.55,-9.64 14.4,-10.08 14.25,-10.4 C14.1,-10.72 13.85,-11.16 13.65,-11.45 C13.46,-11.74 13.06,-12.21 12.95,-12.35" fill="none" stroke="#222126" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12.95,-1.65 C13.06,-1.79 13.46,-2.26 13.65,-2.55 C13.85,-2.84 14.1,-3.28 14.25,-3.6 C14.4,-3.92 14.55,-4.36 14.65,-4.7 C14.75,-5.04 14.85,-5.51 14.9,-5.85 C14.95,-6.2 15,-6.66 15,-7 C15,-7.35 14.95,-7.81 14.9,-8.15 C14.85,-8.5 14.75,-8.96 14.65,-9.3 C14.55,-9.64 14.4,-10.08 14.25,-10.4 C14.1,-10.72 13.85,-11.16 13.65,-11.45 C13.46,-11.74 13.06,-12.21 12.95,-12.35" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.78" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M16.9,2.9 C17.12,2.65 17.97,1.78 18.35,1.25 C18.73,0.72 19.16,-0.07 19.45,-0.65 C19.74,-1.23 20.09,-2.03 20.3,-2.65 C20.51,-3.27 20.74,-4.15 20.85,-4.8 C20.95,-5.45 21,-6.34 21,-7 C21,-7.66 20.95,-8.55 20.85,-9.2 C20.74,-9.85 20.51,-10.73 20.3,-11.35 C20.09,-11.97 19.74,-12.77 19.45,-13.35 C19.16,-13.94 18.73,-14.72 18.35,-15.25 C17.97,-15.78 17.12,-16.65 16.9,-16.9" fill="none" stroke="#F39A27" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g class="mini mini-star" transform-origin="0 0">
+      <path d="M12.25,-19.35 L14.3,-17.7 L27,-15.6 L30.25,-12.8 L31.85,-9.3 L31.9,-5.85 L30.55,-2.45 L21.35,7.1 L23.3,19.1 L23,21.8 L21.55,24.85 L18,27.75 L13.35,28.6 L10.15,27.7 L-0.15,22.5 L-11.85,28.35 L-15.45,28.5 L-19.4,26.95 L-22.05,24.05 L-23.3,20.05 L-21.35,7.1 L-31.05,-3.3 L-32,-8.35 L-30.4,-12.65 L-28.35,-14.75 L-25.4,-16.25 L-13.35,-18.1 L-7.2,-29.7 L-4.5,-32 L-1.65,-33.05 L2.75,-32.75 L6.5,-30.5 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M0,-24 L-6.75,-9.3 L-22.85,-7.4 L-10.95,3.55 L-14.1,19.4 L0,11.5 L14.1,19.4 L10.95,3.55 L22.85,-7.4 L6.75,-9.3 Z" fill="none" stroke="#222126" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0,-24 L-6.75,-9.3 L-22.85,-7.4 L-10.95,3.55 L-14.1,19.4 L0,11.5 L14.1,19.4 L10.95,3.55 L22.85,-7.4 L6.75,-9.3 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.23" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M0,-16 L4.4,-6.05 L15.2,-4.95 L7.15,2.3 L9.4,12.95 L0,7.5 L-9.4,12.95 L-7.15,2.3 L-15.2,-4.95 L-4.4,-6.05 Z" fill="#F39A27" stroke="#F39A27" stroke-width="1" stroke-linejoin="round"/>
+    </g>
+    <g class="mini mini-video" transform-origin="0 0">
+      <path d="M33.1,12.5 L32.05,17.5 L29.5,21.7 L25.35,25.1 L22.4,26.4 L18,27.1 L-18,27.1 L-24.25,25.75 L-29.6,21.55 L-31.85,18.05 L-33,13.45 L-33.1,-12.35 L-31.75,-18.25 L-27.3,-23.8 L-23.5,-26.05 L-19.3,-27 L18.3,-27.1 L24.25,-25.75 L29,-22.3 L32.4,-16.4 L33.1,-12 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M24,-12 L23.55,-14.3 L22.25,-16.25 L20.3,-17.55 L18,-18 L-18,-18 L-20.3,-17.55 L-22.25,-16.25 L-23.55,-14.3 L-24,-12 L-24,12 L-23.55,14.3 L-22.25,16.25 L-20.3,17.55 L-18,18 L18,18 L20.3,17.55 L22.25,16.25 L23.55,14.3 L24,12 Z" fill="none" stroke="#222126" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M24,-12 L23.55,-14.3 L22.25,-16.25 L20.3,-17.55 L18,-18 L-18,-18 L-20.3,-17.55 L-22.25,-16.25 L-23.55,-14.3 L-24,-12 L-24,12 L-23.55,14.3 L-22.25,16.25 L-20.3,17.55 L-18,18 L18,18 L20.3,17.55 L22.25,16.25 L23.55,14.3 L24,12 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.18" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-5,-9 L-5,3 L7,-3 Z" fill="none" stroke="#F39A27" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-14,10 L-2,10" fill="none" stroke="#222126" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-14,10 L-2,10" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.84" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M3,10 L14,10" fill="none" stroke="#222126" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3,10 L14,10" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.84" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+    </g>
+    <g class="mini mini-bolt" transform-origin="0 0">
+      <path d="M-11.3,8.8 L-17.8,6.75 L-20.9,3.5 L-22.1,-0.8 L-21.1,-5.15 L-2.5,-31.4 L0.15,-33.25 L2.7,-34 L8.1,-33.1 L11.35,-30.35 L13,-26.2 L10.85,-10.05 L12.65,-8.25 L18.5,-6.9 L21.3,-4.45 L23.05,0.35 L22,5.3 L2.9,30.9 L0.2,33.05 L-3.15,34.05 L-5.85,33.9 L-8.9,32.7 L-12.4,28.45 L-13.05,24.15 L-10.25,10.8 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M4,-25 L-13,-1 L2,-1 L-4,25 L14,1 L-1,1 Z" fill="none" stroke="#222126" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4,-25 L-13,-1 L2,-1 L-4,25 L14,1 L-1,1 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.18" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M2.5,2.2 L11.6,2.2 L-1.55,19.75 Z" fill="#F39A27" stroke="#F39A27" stroke-width="1" stroke-linejoin="round"/>
+    </g>
+    <g class="mini mini-lock" transform-origin="0 0">
+      <path d="M-22.1,-11.9 L-18,-15.75 L-15,-23.7 L-12.2,-27.1 L-7.9,-30.05 L-1.2,-31.8 L3.5,-31.5 L8.4,-29.8 L12.2,-27.1 L15.8,-22.4 L18.2,-15.3 L22.05,-11.95 L24.3,-8.7 L25.8,-3.8 L25.9,15.3 L24.75,19.9 L22.05,23.95 L17.3,27.3 L11.55,28.5 L-12.65,28.4 L-17.3,27.3 L-21.45,24.55 L-24.7,20 L-25.9,15.45 L-26,-2.5 L-24.4,-8.6 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M17,-2 L16.6,-4.1 L15.4,-5.9 L13.6,-7.1 L11.5,-7.5 L-11.5,-7.5 L-13.6,-7.1 L-15.4,-5.9 L-16.6,-4.1 L-17,-2 L-17,14 L-16.6,16.1 L-15.4,17.9 L-13.6,19.1 L-11.5,19.5 L11.5,19.5 L13.6,19.1 L15.4,17.9 L16.6,16.1 L17,14 Z" fill="none" stroke="#222126" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M17,-2 L16.6,-4.1 L15.4,-5.9 L13.6,-7.1 L11.5,-7.5 L-11.5,-7.5 L-13.6,-7.1 L-15.4,-5.9 L-16.6,-4.1 L-17,-2 L-17,14 L-16.6,16.1 L-15.4,17.9 L-13.6,19.1 L-11.5,19.5 L11.5,19.5 L13.6,19.1 L15.4,17.9 L16.6,16.1 L17,14 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.12" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M-9,-7.5 C-9,-8.47 -9.04,-12.67 -9,-14 C-8.96,-15.33 -8.88,-15.68 -8.7,-16.35 C-8.52,-17.03 -8.15,-17.9 -7.8,-18.5 C-7.45,-19.1 -6.84,-19.85 -6.35,-20.35 C-5.85,-20.84 -5.1,-21.45 -4.5,-21.8 C-3.9,-22.15 -3.02,-22.52 -2.35,-22.7 C-1.68,-22.88 -0.7,-23 0,-23 C0.7,-23 1.68,-22.88 2.35,-22.7 C3.02,-22.52 3.9,-22.15 4.5,-21.8 C5.1,-21.45 5.85,-20.84 6.35,-20.35 C6.84,-19.85 7.45,-19.1 7.8,-18.5 C8.15,-17.9 8.52,-17.03 8.7,-16.35 C8.88,-15.68 8.96,-15.33 9,-14 C9.04,-12.67 9,-8.47 9,-7.5" fill="none" stroke="#222126" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-9,-7.5 C-9,-8.47 -9.04,-12.67 -9,-14 C-8.96,-15.33 -8.88,-15.68 -8.7,-16.35 C-8.52,-17.03 -8.15,-17.9 -7.8,-18.5 C-7.45,-19.1 -6.84,-19.85 -6.35,-20.35 C-5.85,-20.84 -5.1,-21.45 -4.5,-21.8 C-3.9,-22.15 -3.02,-22.52 -2.35,-22.7 C-1.68,-22.88 -0.7,-23 0,-23 C0.7,-23 1.68,-22.88 2.35,-22.7 C3.02,-22.52 3.9,-22.15 4.5,-21.8 C5.1,-21.45 5.85,-20.84 6.35,-20.35 C6.84,-19.85 7.45,-19.1 7.8,-18.5 C8.15,-17.9 8.52,-17.03 8.7,-16.35 C8.88,-15.68 8.96,-15.33 9,-14 C9.04,-12.67 9,-8.47 9,-7.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.06" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <path d="M0,7 L0,12.5" fill="none" stroke="#222126" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0,7 L0,12.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.84" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <circle cx="0" cy="4" r="2.8" fill="#F39A27"/>
+      <circle cx="-0.78" cy="3.22" r="0.84" fill="#FFD699" fill-opacity="0.7"/>
+    </g>
+    <g class="mini mini-cursor" transform-origin="0 0">
+      <path d="M1.75,29.4 L-3,23.75 L-4.7,23.45 L-9.95,25.85 L-14.95,25.6 L-18.7,23.15 L-20.85,19.05 L-21,-22.4 L-18.7,-27.15 L-16.15,-29.1 L-13.7,-29.95 L-10,-29.85 L-6.5,-28.25 L22.9,-5.95 L25,-3.35 L25.9,-0.8 L25.35,4.6 L20.95,10.2 L23.1,18.15 L22.35,21.6 L20.3,24.6 L11.05,30.15 L6.95,31.1 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.2" stroke-linejoin="round" filter="url(#miniShadow)"/>
+      <path d="M-12,-21 L-12,17 L-1,8 L7,22 L14,18 L6,5 L17,1 Z" fill="none" stroke="#222126" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-12,-21 L-12,17 L-1,8 L7,22 L14,18 L6,5 L17,1 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.18" stroke-linecap="round" stroke-linejoin="round" transform="translate(-0.7,-0.8)"/>
+      <circle cx="-4" cy="-3" r="2.25" fill="#F39A27"/>
+      <circle cx="-4.63" cy="-3.63" r="0.67" fill="#FFD699" fill-opacity="0.7"/>
+    </g>
+    <rect class="pill pill-0" x="-15" y="-4" width="30" height="8" rx="4" fill="#F39A27" />
+    <rect class="pill pill-1" x="-15" y="-4" width="30" height="8" rx="4" fill="#BDB7AD" />
+    <rect class="pill pill-2" x="-15" y="-4" width="30" height="8" rx="4" fill="#F39A27" />
+    <rect class="pill pill-3" x="-15" y="-4" width="30" height="8" rx="4" fill="#BDB7AD" />
+    <rect class="pill pill-4" x="-15" y="-4" width="30" height="8" rx="4" fill="#F39A27" />
+    <rect class="pill pill-5" x="-15" y="-4" width="30" height="8" rx="4" fill="#BDB7AD" />
+    <rect class="pill pill-6" x="-15" y="-4" width="30" height="8" rx="4" fill="#F39A27" />
+    <rect class="pill pill-7" x="-15" y="-4" width="30" height="8" rx="4" fill="#BDB7AD" />
+    <rect class="pill pill-8" x="-15" y="-4" width="30" height="8" rx="4" fill="#F39A27" />
+    <rect class="pill pill-9" x="-15" y="-4" width="30" height="8" rx="4" fill="#BDB7AD" />
+  </g>
+
+  <!-- Central kestrel mascot: blooms -> crouches -> arcs onto the headline -->
+  <g transform="translate(460, 200)">
+    <g class="mascotFly">
+      <g class="mascotBreath">
+      <path d="M-69.06,-14.7 L-69.12,-17.04 L-73.08,-22.32 L-73.86,-27.42 L-71.7,-33.66 L-65.58,-42.24 L-65.64,-44.1 L-68.64,-51.48 L-68.94,-55.56 L-67.44,-59.94 L-63.66,-63.66 L-58.62,-65.1 L-47.82,-63.54 L-28.68,-65.82 L-21.24,-64.92 L-14.52,-62.76 L1.44,-66.18 L9.42,-66.24 L17.58,-65.1 L29.4,-60.9 L36.12,-56.88 L42.3,-51.9 L51.12,-42.06 L62.88,-24.72 L68.88,-14.04 L72.66,-2.76 L73.92,8.76 L72.72,18.96 L68.76,29.28 L60.66,40.2 L51.78,47.88 L38.64,55.62 L23.28,61.5 L6.18,65.16 L-11.76,66.3 L-25.56,64.62 L-37.56,60.96 L-48.66,55.14 L-58.14,47.22 L-65.88,37.08 L-70.8,25.8 L-73.2,12.9 L-72.6,-1.92 Z" fill="url(#stickerWhite)" stroke="#E4DFD6" stroke-width="1.4" stroke-linejoin="round" filter="url(#stickerShadow)"/>
+      <path d="M55.8,-13.8 L59.94,-4.68 L61.98,4.38 L61.8,13.68 L60.6,18.6 L58.56,23.4 L53.94,30.12 L45.12,38.22 L33.6,45 L19.98,50.22 L4.56,53.52 L-7.68,54.6 L-19.2,53.82 L-29.82,51.3 L-36.24,48.72 L-42.06,45.36 L-49.62,39.12 L-55.56,31.44 L-59.58,22.38 L-61.08,15.66 L-61.56,9.18 L-51.6,7.32 L-45.72,-2.28 L-40.86,-7.68 L-35.58,-12.12 L-27.06,-16.74 L-18.48,-18.36 L-10.5,-16.68 L-5.82,-13.38 L12.3,-28.68 L19.5,-33.24 L24.24,-35.1 L28.92,-35.94 L33.48,-35.64 L39.9,-33 L43.68,-29.76 L47.04,-25.2 L49.86,-19.44 L52.02,-12.3 L55.74,-13.92 L54.48,-16.02 Z" fill="url(#kestrelFace)"/>
+      <path d="M-16.02,-49.68 L-4.68,-53.28 L5.4,-54.6 L14.94,-53.64 L23.82,-50.52 L32.04,-45.24 L39.42,-37.92 L55.74,-13.92 L52.02,-12.3 L49.86,-19.44 L47.04,-25.2 L43.68,-29.76 L39.9,-33 L33.48,-35.64 L26.58,-35.64 L21.84,-34.32 L14.64,-30.3 L-5.82,-13.38 L-10.5,-16.68 L-15.72,-18.24 L-21.3,-18.18 L-29.94,-15.48 L-38.28,-10.02 L-43.38,-5.1 L-47.88,0.78 L-51.6,7.32 L-61.56,9.18 L-60.96,-0.18 L-58.08,-10.56 L-54.12,-17.64 L-45.78,-27.06 L-46.62,-27.9 L-61.68,-27.42 L-59.46,-31.02 L-55.32,-34.74 L-49.8,-37.26 L-42.66,-38.7 L-42,-39.48 L-42.42,-40.32 L-47.88,-42.48 L-52.08,-45.54 L-55.2,-49.5 L-56.76,-52.86 L-52.62,-51.96 L-47.1,-51.78 L-31.44,-54 L-26.4,-53.94 L-21.36,-52.68 Z" fill="url(#kestrelCrown)"/>
+      <path d="M-51.66,36.9 L-57.12,28.56 L-59.58,22.38 L-61.08,15.66 L-61.56,9 L-46.26,9.18 L-34.14,11.7 L-42.78,23.22 Z" fill="url(#kestrelCheek)"/>
+      <path d="M59.52,-5.88 L61.98,4.38 L62.04,11.1 L61.32,16.14 L58.62,23.22 L43.86,-0.3 L51.36,-3.9 Z" fill="url(#kestrelCheek)"/>
+      <path d="M-1.44,8.46 L-0.78,3.18 L2.28,-3 L5.28,-6 L10.8,-8.76 L16.68,-9.36 L22.14,-7.62 L26.4,-3.54 L28.14,0.54 L28.56,4.14 L27.24,5.94 L24.54,5.46 L20.04,2.22 L15.54,1.62 L9.24,3.72 L0.18,9.54 L-1.02,9.54 Z" fill="url(#kestrelBeak)"/>
+      <path d="M-52.26,-24.66 L-63.42,-24.36 L-64.5,-24.84 L-65.16,-26.1 L-63.18,-31.08 L-60.3,-34.62 L-55.14,-38.34 L-50.22,-40.32 L-54.24,-43.38 L-57.9,-48.06 L-60.3,-54 L-60.06,-55.26 L-58.98,-56.28 L-52.26,-54.96 L-47.22,-54.84 L-31.74,-57 L-26.16,-57 L-20.4,-55.56 L-15.36,-52.92 L-5.28,-56.28 L5.46,-57.66 L15.54,-56.64 L22.14,-54.6 L31.2,-49.74 L39.3,-42.66 L46.44,-33.6 L59.76,-12.96 L63.54,-3.3 L65.04,4.14 L64.8,13.98 L62.52,22.14 L58.08,29.82 L54.12,34.44 L49.44,38.76 L38.1,46.2 L24.48,51.96 L9.06,55.92 L-7.56,57.66 L-19.74,56.88 L-27.24,55.26 L-34.32,52.92 L-40.68,49.8 L-46.56,45.9 L-54.12,38.7 L-59.88,29.82 L-63.42,19.86 L-64.5,12.42 L-64.62,5.4 L-62.82,-6.3 L-60.9,-11.7 L-58.26,-16.86 Z M-59.52,-28.74 L-46.56,-29.16 L-45.06,-28.44 L-44.52,-27.12 L-44.94,-25.74 L-49.56,-21.24 L-54.54,-14.7 L-58.62,-5.16 L-59.76,0 L-60.36,8.4 L-59.82,15.48 L-58.38,22.02 L-54.48,30.78 L-48.72,38.22 L-41.4,44.34 L-32.58,48.96 L-26.04,51.12 L-19.02,52.62 L-7.68,53.34 L4.38,52.32 L19.62,48.96 L33.06,43.86 L44.34,37.2 L52.98,29.34 L56.16,25.02 L58.56,20.52 L60.54,13.5 L60.72,4.56 L59.4,-2.04 L55.92,-10.98 L42.84,-31.2 L36.12,-39.72 L28.68,-46.2 L20.46,-50.64 L11.64,-52.98 L5.46,-53.34 L-4.38,-52.08 L-15.6,-48.3 L-21.84,-51.48 L-26.58,-52.68 L-31.38,-52.74 L-46.92,-50.52 L-54.54,-51 L-52.26,-47.58 L-49.98,-45.42 L-45.78,-42.84 L-41.64,-41.34 L-40.74,-39.18 L-42.18,-37.5 L-47.34,-36.66 L-53.04,-34.56 L-57.36,-31.5 Z" fill="#222B3C" fill-rule="evenodd"/>
+      <path d="M-2.76,8.58 L-2.04,2.76 L1.14,-3.72 L4.56,-7.14 L10.5,-10.08 L16.92,-10.68 L22.8,-8.76 L27.42,-4.38 L29.34,0.12 L29.88,4.5 L28.92,6.42 L27.66,7.2 L23.94,6.66 L19.56,3.42 L15.66,2.94 L9.9,4.92 L0.66,10.8 L-1.68,10.68 Z M-0.06,8.16 L8.7,2.58 L15.3,0.3 L20.58,1.02 L25.14,4.32 L26.88,4.68 L27.24,3.96 L26.82,0.84 L25.26,-2.88 L21.48,-6.48 L16.56,-8.04 L11.16,-7.5 L6.12,-4.98 L3.3,-2.22 L0.48,3.54 Z" fill="#222B3C" fill-rule="evenodd"/>
+      <path d="M16.56,-3 L21.96,-4.14 L25.98,-2.76 L28.26,1.14 L28.56,4.14 L27.9,5.64 L25.56,5.88 L22.5,4.02 Z" fill="#222B3C" fill-rule="evenodd"/>
+      <path d="M-14.94,-2.28 L-17.04,-6.24 L-18.6,-7.8 L-22.2,-9.6 L-25.86,-9.48 L-27.54,-8.7 L-30,-5.82 L-31.08,-1.68 L-30.48,2.76 L-28.32,6.78 L-26.82,8.34 L-23.22,10.14 L-19.5,10.02 L-16.44,7.92 L-14.64,4.38 L-14.4,-0.06 Z" fill="#222B3C" fill-rule="evenodd"/>
+      <path d="M41.82,-21.72 L40.98,-23.76 L38.34,-27.06 L34.98,-28.8 L31.56,-28.74 L30,-27.96 L27.66,-25.2 L26.7,-21.3 L27.3,-17.04 L29.34,-13.2 L30.78,-11.7 L34.14,-9.96 L37.62,-10.02 L40.44,-12 L42.12,-15.42 L42.42,-17.46 Z" fill="#222B3C" fill-rule="evenodd"/>
+      <path d="M-16.98,-5.7 L-17.82,-3.54 L-19.26,-2.94 L-21.24,-4.02 L-21.84,-6.42 L-21.06,-7.98 L-19.56,-8.58 L-17.64,-7.44 Z" fill="#FFFFFF"/>
+      <path d="M39.54,-25.32 L38.82,-23.28 L36.96,-22.8 L35.64,-23.76 L35.04,-26.04 L35.76,-27.48 L37.68,-27.96 L38.94,-27 Z" fill="#FFFFFF"/>
+      </g>
+    </g>
+  </g>
+</g>
+</svg>

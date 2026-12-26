@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="design/logo/v2/kestray-horizontal.png" width="380" alt="Kestray logo">
-
-**A fresh take on local desktop search — pure native Go feel, finding a phrase, a voice memo, or a frame of subtitles in milliseconds.**
+<img src="docs/images/readme/intro-en.svg" width="840" alt="Kestray — Instant local desktop search in Go">
 
 [简体中文](README.md) · English
 
