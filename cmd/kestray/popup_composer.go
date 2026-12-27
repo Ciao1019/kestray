@@ -16,6 +16,7 @@ var (
 	pinGlyph     = toolbarGlyph(`<path d="M3 21l6-6m-5-4 6 .4 6-6-.3-3L22 8.7l-3-.3-6 6 .4 6Z"/>`)
 	expandGlyph  = toolbarGlyph(`<path d="M14 10l7-7m-6 0h6v6m-11 5-7 7m0-6v6h6"/>`)
 	restoreGlyph = toolbarGlyph(`<path d="M21 3l-7 7m6 0h-6V4M3 21l7-7m0 6v-6H4"/>`)
+	centerGlyph  = toolbarGlyph(`<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="7" y="9" width="10" height="6" rx="2"/>`)
 	popupPress   = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionPress, Ease: motionEase},
 		Colors: true, Pose: true, Shadow: true})
 )
@@ -41,14 +42,24 @@ func (a *client) startQuery(kind string, recent bool) {
 	a.focusActiveInput()
 }
 
-func (a *client) popupToolbar(compact func() bool) {
-	ui.Row().Style(line, s.Width(s.Fill), s.Height(popupHeaderHeight), s.NoShrink(true),
-		s.Padding(4, 12, 0, 18), s.Gap(7), s.When(compact, s.Gap(4), s.Padding(4, 8, 0, 12)),
-	).DragWindow().Children(func() {
+func (a *client) popupToolbar(compact func() bool, height func() float32) {
+	body := func() {
 		brandIcon()
 		ui.Text("Kestray").Style(s.TextColor(qaSubtle), s.FontSize(13), s.FontWeight(s.Semibold), s.NoWrap(true))
-		ui.Box().Style(flex)
+		ui.Box().Style(flex, s.MinWidth(func() float32 {
+			if a.islandSearchOpen() && a.popupNotch.Get().HasNotch {
+				return float32(a.popupNotch.Get().NotchWidth + 16)
+			}
+			return 0
+		}))
 		ui.Row().Style(line, s.Gap(2)).Children(func() {
+			if islandSupported {
+				ui.Show(a.islandSearchOpen, func() {
+					buttonGlyph(panelButton("在居中搜索框打开", a.showPopup).Tooltip(func() string {
+						return "在居中搜索框打开 (" + shortcutDisplay(a.shortcut.Get()) + ")"
+					}), centerGlyph)
+				})
+			}
 			recent := func() bool {
 				return a.browsingRecent.Get() && a.query.Get() == "" && a.kind.Get() == "" && a.imageQuery.Get() == nil
 			}
@@ -81,6 +92,15 @@ func (a *client) popupToolbar(compact func() bool) {
 			})
 			buttonGlyph(panelButton("设置与进度", a.showSettings).Tooltip("设置与进度 ("+modKeySymbol()+",)"), iconSettings2)
 		})
+	}
+	rowStyle := s.Of(
+		line, s.Width(s.Fill), s.Height(height), s.NoShrink(true),
+		s.Padding(4, 12, 0, 18), s.Gap(7), s.When(compact, s.Gap(4), s.Padding(4, 8, 0, 12)),
+	)
+	ui.Show(a.islandSearchOpen, func() {
+		ui.Row().Style(rowStyle).Children(body)
+	}, func() {
+		ui.Row().Style(rowStyle).DragWindow().Children(body)
 	})
 }
 

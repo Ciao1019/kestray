@@ -415,6 +415,17 @@ func TestDurableTotals(t *testing.T) {
 	if enabled, err := x.AutoModel(ctx); err != nil || enabled {
 		t.Fatal("auto model setting lost", err)
 	}
+	if enabled, err := x.IslandEnabled(ctx); err != nil || !enabled {
+		t.Fatalf("default IslandEnabled = (%v, %v), want (true, nil)", enabled, err)
+	}
+	check(t, x.SetIslandEnabled(ctx, false))
+	if enabled, err := x.IslandEnabled(ctx); err != nil || enabled {
+		t.Fatalf("saved IslandEnabled = (%v, %v), want (false, nil)", enabled, err)
+	}
+	check(t, x.SetIslandEnabled(ctx, true))
+	if enabled, err := x.IslandEnabled(ctx); err != nil || !enabled {
+		t.Fatalf("re-enabled IslandEnabled = (%v, %v), want (true, nil)", enabled, err)
+	}
 	checkTotals(Totals{Entries: 3, Texts: 1, Read: 1, Eligible: 1, Encoded: 1})
 	check(t, os.WriteFile(path, []byte("笔记正文修改后"), 0600))
 	_, err = x.ScanNames(ctx, nil)

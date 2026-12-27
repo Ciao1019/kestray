@@ -183,6 +183,30 @@ func (x *Index) SetAppearance(ctx context.Context, mode string) error {
 	return err
 }
 
+func (x *Index) IslandEnabled(ctx context.Context) (bool, error) {
+	if err := x.ensureSettings(ctx); err != nil {
+		return false, err
+	}
+	var raw string
+	err := x.db.QueryRowContext(ctx, `SELECT coalesce((SELECT value FROM settings WHERE key='island_enabled'),'1')`).Scan(&raw)
+	if err != nil {
+		return false, err
+	}
+	return raw != "0", nil
+}
+
+func (x *Index) SetIslandEnabled(ctx context.Context, enabled bool) error {
+	if err := x.ensureSettings(ctx); err != nil {
+		return err
+	}
+	raw := "0"
+	if enabled {
+		raw = "1"
+	}
+	_, err := x.db.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('island_enabled',?)`, raw)
+	return err
+}
+
 func (x *Index) ensureSettings(ctx context.Context) error {
 	_, err := x.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)`)
 	return err

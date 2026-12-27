@@ -3,11 +3,14 @@ package main
 import (
 	"math"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/search"
 )
 
 const (
@@ -25,21 +28,24 @@ const (
 // Size the *window* to the panel. A transparent stage around the card
 // would blur a rectangle of desktop outside its corners and eat clicks.
 func (a *client) positionPopup() {
-	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
+	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	a.popupWin.SetVibrancy(mygo.VibrancyHUD)
+	elevateIslandWindow(a.popupWin, false)
+	wa := d.WorkArea
 	width := popupWidth
 	if a.widePopup.Peek() {
 		width = popupWideWidth
 	}
-	w := min(width, d.Width)
-	top := max(0, min(int(float64(d.Height)*0.20), d.Height-popupExpandedHeight))
-	a.popupRoom.Set(d.Height - top)
+	w := min(width, wa.Width)
+	top := max(0, min(int(float64(wa.Height)*0.20), wa.Height-popupExpandedHeight))
+	a.popupRoom.Set(wa.Height - top)
 	h := popupBarWindowHeight
 	if a.popupHeight != nil {
 		h = int(math.Round(float64(a.popupHeight.Peek())))
 	}
 	a.popupWin.SetBounds(mygo.Rectangle{
-		X: d.X + (d.Width-w)/2, Y: d.Y + top, Width: w,
-		Height: min(d.Height-top, h),
+		X: wa.X + (wa.Width-w)/2, Y: wa.Y + top, Width: w,
+		Height: min(wa.Height-top, h),
 	})
 }
 
@@ -87,6 +93,10 @@ func (a *client) popupDismissing() bool {
 
 func (a *client) dismissPopup() {
 	a.cancelPopupRun()
+	if a.islandExpanded.Peek() {
+		a.hidePopup()
+		return
+	}
 	if a.popupWin == nil || a.popupFade == nil || a.popupCtx.Preferences().ReduceMotion {
 		a.hidePopup()
 		return
@@ -127,6 +137,69 @@ func popupMaterial(c *ui.Context) s.Attr {
 	})
 }
 
+// renderSearchContent mounts the single active search UI tree (either inside the
+// centered popup panel or directly inside the single-window Dynamic Island).
+func (a *client) renderSearchContent(c *ui.Context, compact func() bool, headerHeight, bodyMax func() float32, drawer *ui.Animated, onBodyHeight func(float32)) {
+	type queryState struct {
+		q, k   string
+		img    *queryImage
+		recent bool
+	}
+	ui.Watch(func() queryState {
+		return queryState{a.query.Get(), a.kind.Get(), a.imageQuery.Get(), a.browsingRecent.Get()}
+	}, func(state, prev queryState) {
+		if state != prev {
+			a.cancelPopupRun()
+		}
+		searchOpen := strings.TrimSpace(state.q) != "" || state.k != "" || state.img != nil || state.recent
+		_, hasCalc := search.EvalCalc(state.q)
+		if !searchOpen {
+			a.clearSearch()
+		} else if state != prev && (a.index != nil || a.listApps != nil || a.enableCommands || hasCalc || state.img != nil) {
+			a.requestSearch()
+		}
+	})
+
+	composerHeight := func() float32 { return popupInputHeight }
+	ui.Column().Style(s.Width(s.Fill), flex, s.Height(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.NoShrink(true)).Children(func() {
+			a.popupToolbar(compact, headerHeight)
+			ui.Show(a.inPeek, a.peekInputBar, func() { a.popupComposer(composerHeight, compact) })
+		})
+
+		ui.Column().Style(s.Width(s.Fill), flex, s.Height(0), s.Overflow(s.Clip)).Children(func() {
+			body := ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(bodyMax))
+			body.Children(func() {
+				ui.Show(a.popupExpanded, func() {
+					ui.Show(a.pickerOpen, func() {
+						a.pickerPanel(bodyMax)
+					}, func() {
+						ui.Show(a.inPeek, func() {
+							a.peekPanel(bodyMax)
+						}, func() {
+							ui.Show(func() bool { return len(a.hits.Get()) > 0 }, func() {
+								a.results(bodyMax, drawer)
+							}, a.popupEmpty)
+						})
+					})
+				})
+			})
+			size := body.Size()
+			ui.Watch(func() float32 {
+				if !a.popupExpanded() {
+					return 0
+				}
+				return min(bodyMax(), size.Get().Height)
+			}, func(h, _ float32) {
+				onBodyHeight(h)
+			})
+		})
+		ui.Show(a.popupExpanded, func() {
+			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), drawerReveal(drawer, 100)).Children(func() { a.popupFooter(compact) })
+		}, func() { a.popupIdleFooter(compact) })
+	})
+}
+
 // Keep the top edge fixed and let the measured drawer drive both the
 // clipping viewport and the native window. No guessed height per result.
 func (a *client) popupPanel(c *ui.Context) {
@@ -138,8 +211,9 @@ func (a *client) popupPanel(c *ui.Context) {
 		return int(c.Size().Get().Height)
 	}
 	compact := func() bool { return c.Size().Get().Width < 520 }
+	headerHeight := func() float32 { return popupHeaderHeight }
 	composerHeight := func() float32 { return popupInputHeight }
-	base := func() float32 { return popupHeaderHeight + composerHeight() + popupFooterHeight + 2 }
+	base := func() float32 { return headerHeight() + composerHeight() + popupFooterHeight + 2 }
 	bodyMax := func() float32 {
 		limit := float32(popupBodyMaxHeight)
 		if a.pickerOpen.Get() {
@@ -166,7 +240,7 @@ func (a *client) popupPanel(c *ui.Context) {
 		fade.Set(1)
 	})
 	ui.Watch(fade.Get, func(alpha, _ float32) {
-		if win := a.popupWin; win != nil && a.popupVisible.Peek() {
+		if win := a.popupWin; win != nil && a.popupVisible.Peek() && !a.islandSearchOpenPeek() {
 			if alpha == 0 {
 				a.hidePopup()
 			} else {
@@ -187,7 +261,7 @@ func (a *client) popupPanel(c *ui.Context) {
 	height := ui.NewAnimated(ui.Untrack(base), ui.Animation{Duration: motionResize, Ease: motionEase})
 	a.popupHeight = height
 	ui.Watch(func() int { return int(math.Round(float64(height.Get()))) }, func(h, _ int) {
-		if win := a.popupWin; win != nil && a.popupVisible.Peek() {
+		if win := a.popupWin; win != nil && a.popupVisible.Peek() && !a.islandSearchOpenPeek() {
 			b := win.Bounds()
 			if b.Height != h {
 				b.Height = h
@@ -204,52 +278,29 @@ func (a *client) popupPanel(c *ui.Context) {
 				}
 				return popupWidth
 			}),
-			s.Height(height.Get), s.NoShrink(true), s.Radius(popupRadius),
-			s.BorderWidth(1), ui.BorderGradient(glassRim),
+			s.Height(height.Get), s.NoShrink(true),
+			s.Radius(popupRadius),
+			s.BorderWidth(1),
+			ui.BorderGradient(glassRim),
+			popupMaterial(c),
 			s.When(a.fileDropOver.Get, s.BorderWidth(1.5), s.BorderColor(qaMarkText)),
 			s.Overflow(s.Clip),
-			popupMaterial(c),
 		).OnFileDragOver(func(over bool) {
 			a.fileDropOver.Set(over)
 		}).OnFileDrop(func(files []string) {
 			a.fileDropOver.Set(false)
 			a.handleDroppedFiles(files)
 		}).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true),
-				s.Y(func() float32 { return 4 * (1 - fade.Get()) }),
-			).Children(func() {
-				a.popupToolbar(compact)
-				ui.Show(a.inPeek, a.peekInputBar, func() { a.popupComposer(composerHeight, compact) })
-			})
-
-			ui.Column().Style(s.Width(s.Fill), flex, s.Height(0), s.Overflow(s.Clip)).Children(func() {
-				body := ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(bodyMax))
-				body.Children(func() {
-					ui.Show(a.popupExpanded, func() {
-						ui.Show(a.pickerOpen, func() {
-							a.pickerPanel(bodyMax)
-						}, func() {
-							ui.Show(a.inPeek, func() {
-								a.peekPanel(bodyMax)
-							}, func() {
-								ui.Show(func() bool { return len(a.hits.Get()) > 0 }, func() {
-									a.results(bodyMax, drawer)
-								}, a.popupEmpty)
-							})
-						})
-					})
-				})
-				size := body.Size()
-				ui.Watch(func() float32 {
+			ui.Column().Style(fill, s.Y(func() float32 { return 4 * (1 - fade.Get()) })).Children(func() {
+				a.renderSearchContent(c, compact, headerHeight, bodyMax, drawer, func(bodyH float32) {
+					var target float32
 					if !a.popupExpanded() {
-						return base()
+						target = base()
+					} else if bodyH == 0 {
+						target = height.Target()
+					} else {
+						target = base() + bodyH
 					}
-					h := min(bodyMax(), size.Get().Height)
-					if h == 0 {
-						return height.Target()
-					}
-					return base() + h
-				}, func(target, _ float32) {
 					if !a.popupVisible.Peek() || a.inPeekPeek() {
 						height.Jump(target)
 					} else {
@@ -257,9 +308,6 @@ func (a *client) popupPanel(c *ui.Context) {
 					}
 				})
 			})
-			ui.Show(a.popupExpanded, func() {
-				ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), drawerReveal(drawer, 100)).Children(func() { a.popupFooter(compact) })
-			}, func() { a.popupIdleFooter(compact) })
 		})
 	})
 }

@@ -530,53 +530,41 @@ func (a *client) onPeekKey(e ui.KeyEvent) bool {
 	return false
 }
 
-func (a *client) popupView() {
-	c := ui.Current()
-	a.popupCtx = c
-	if !a.desktop {
-		a.popupVisible.Set(true)
-	}
-	c.SetTheme(ui.DarkTheme().WithAccent(s.Hex("#70B3FF")))
-	c.Root().Style(s.Background(s.Transparent)).ObserveInput(func(e ui.InputEvent) {
-		// Continuing to work in the panel cancels the pending dismissal.
-		if a.cancelRun != nil && a.running.Peek() == 0 && (e.Kind == ui.InputKeyDown || e.Kind == ui.InputPointerDown) {
-			a.cancelPopupRun()
+func (a *client) bindPopupShortcuts(c *ui.Context, active func() bool) {
+	ui.Shortcut(ui.Cmd, ui.KeyV, func() {
+		if active() {
+			_ = a.tryPasteImageFromClipboard()
 		}
 	})
-	if a.index != nil {
-		a.startOnce()
-	} else if a.listApps != nil {
-		a.refreshApps(true)
-	}
-
-	type queryState struct {
-		q, k   string
-		img    *queryImage
-		recent bool
-	}
-	ui.Watch(func() queryState {
-		return queryState{a.query.Get(), a.kind.Get(), a.imageQuery.Get(), a.browsingRecent.Get()}
-	}, func(state, prev queryState) {
-		if state != prev {
-			a.cancelPopupRun()
-		}
-		searchOpen := strings.TrimSpace(state.q) != "" || state.k != "" || state.img != nil || state.recent
-		_, hasCalc := search.EvalCalc(state.q)
-		if !searchOpen {
-			a.clearSearch()
-		} else if state != prev && (a.index != nil || a.listApps != nil || a.enableCommands || hasCalc || state.img != nil) {
-			a.requestSearch()
+	ui.Shortcut(ui.Cmd, ui.KeyK, func() {
+		if active() {
+			a.focusActiveInput()
 		}
 	})
-
-	// Fallback window shortcuts when input has not taken the key.
-	ui.Shortcut(ui.Cmd, ui.KeyV, func() { _ = a.tryPasteImageFromClipboard() })
-	ui.Shortcut(ui.Cmd, ui.KeyK, a.focusActiveInput)
-	ui.Shortcut(ui.Cmd, ui.KeyComma, a.showSettings)
-	ui.Shortcut(ui.Cmd, ui.KeyR, a.refresh)
-	ui.Shortcut(ui.Cmd, ui.KeySlash, a.togglePicker)
-	ui.Shortcut(0, ui.KeyTab, a.togglePicker)
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() {
+		if active() {
+			a.showSettings()
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyR, func() {
+		if active() {
+			a.refresh()
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeySlash, func() {
+		if active() {
+			a.togglePicker()
+		}
+	})
+	ui.Shortcut(0, ui.KeyTab, func() {
+		if active() {
+			a.togglePicker()
+		}
+	})
 	ui.Shortcut(0, ui.KeyEscape, func() {
+		if !active() {
+			return
+		}
 		if a.pickerOpen.Peek() {
 			a.pickerOpen.Set(false)
 			return
@@ -588,6 +576,9 @@ func (a *client) popupView() {
 		a.collapseOrHidePopup()
 	})
 	ui.Shortcut(0, ui.KeyUp, func() {
+		if !active() {
+			return
+		}
 		if a.pickerOpen.Peek() {
 			a.movePicker(ui.KeyUp)
 		} else if a.inPeekPeek() {
@@ -597,6 +588,9 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(0, ui.KeyDown, func() {
+		if !active() {
+			return
+		}
 		if a.pickerOpen.Peek() {
 			a.movePicker(ui.KeyDown)
 		} else if a.inPeekPeek() {
@@ -608,6 +602,9 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(0, ui.KeyLeft, func() {
+		if !active() {
+			return
+		}
 		if a.pickerOpen.Peek() {
 			a.movePicker(ui.KeyLeft)
 		} else if a.inPeekPeek() {
@@ -615,6 +612,9 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(0, ui.KeyRight, func() {
+		if !active() {
+			return
+		}
 		if a.pickerOpen.Peek() {
 			a.movePicker(ui.KeyRight)
 		} else if a.inPeekPeek() {
@@ -622,6 +622,9 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(0, ui.KeyEnter, func() {
+		if !active() {
+			return
+		}
 		if a.pickerOpen.Peek() {
 			a.activatePicker(a.pickerActive.Peek())
 		} else if a.inPeekPeek() {
@@ -631,6 +634,9 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
+		if !active() {
+			return
+		}
 		if a.inPeekPeek() {
 			_ = a.onPeekKey(ui.KeyEvent{Key: ui.KeyEnter, Mods: ui.Cmd})
 		} else {
@@ -638,6 +644,9 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyO, func() {
+		if !active() {
+			return
+		}
 		if a.inPeekPeek() {
 			_ = a.onPeekKey(ui.KeyEvent{Key: ui.KeyO, Mods: ui.Cmd})
 		} else {
@@ -645,14 +654,47 @@ func (a *client) popupView() {
 		}
 	})
 	ui.Shortcut(ui.Cmd, ui.KeyY, func() {
+		if !active() {
+			return
+		}
 		if a.inPeekPeek() {
 			_ = a.onPeekKey(ui.KeyEvent{Key: ui.KeyY, Mods: ui.Cmd})
 		} else if h := a.selected(); h.ID != 0 {
 			a.openPeek(h)
 		}
 	})
+}
 
-	a.popupPanel(c)
+func (a *client) popupView() {
+	c := ui.Current()
+	if !a.islandSearchOpenPeek() {
+		a.popupCtx = c
+	}
+	if !a.desktop {
+		a.popupVisible.Set(true)
+	}
+	c.SetTheme(ui.DarkTheme().WithAccent(s.Hex("#70B3FF")))
+	c.Root().Style(s.Background(s.Transparent)).ObserveInput(func(e ui.InputEvent) {
+		if a.islandSearchOpenPeek() {
+			return
+		}
+		// Continuing to work in the panel cancels the pending dismissal.
+		if a.cancelRun != nil && a.running.Peek() == 0 && (e.Kind == ui.InputKeyDown || e.Kind == ui.InputPointerDown) {
+			a.cancelPopupRun()
+		}
+	})
+	if a.index != nil {
+		a.startOnce()
+	} else if a.listApps != nil {
+		a.refreshApps(true)
+	}
+
+	a.bindPopupShortcuts(c, func() bool { return !a.islandSearchOpenPeek() })
+
+	ui.Show(func() bool { return !a.islandSearchOpen() }, func() {
+		a.popupCtx = c
+		a.popupPanel(c)
+	})
 }
 
 func (a *client) pickerPanel(maxH func() float32) {

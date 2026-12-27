@@ -118,6 +118,9 @@ func main() {
 		if app.tray == nil {
 			app.setupTray()
 		}
+		if islandSupported {
+			app.initIslandWindow()
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Print(err)
@@ -125,6 +128,14 @@ func main() {
 	mygo.GlobalShortcut.UnregisterAll()
 	cancel()
 	if app != nil {
+		if app.offDisplays != nil {
+			app.offDisplays()
+			app.offDisplays = nil
+		}
+		stopIslandRouter()
+		if app.islandWin != nil {
+			app.islandWin.Hide()
+		}
 		if app.tray != nil {
 			app.tray.Destroy()
 		}
@@ -182,7 +193,14 @@ type client struct {
 	index                                  *search.Index
 	resources, models                      string
 	settingsCtx, popupCtx                  *ui.Context
-	settingsWin, popupWin                  *mygo.Window
+	settingsWin, popupWin, islandWin       *mygo.Window
+	islandCtx                              *ui.Context
+	islandEnabled                          *ui.Signal[bool]
+	islandExpanded                         *ui.Signal[bool]
+	islandHover, islandDropOver            *ui.Signal[bool]
+	islandNotch, popupNotch                *ui.Signal[notchGeometry]
+	islandDisplayID                        int64
+	offDisplays                            func()
 	tray                                   *mygo.Tray
 	desktop, started                       bool
 	query, kind, loading, notice           *ui.Signal[string]
@@ -281,7 +299,10 @@ func newClient(ctx context.Context, index *search.Index, resources, models strin
 		browsingRecent: ui.NewSignal(false), popupVisible: ui.NewSignal(false),
 		imageQuery: ui.NewSignal[*queryImage](nil), fileDropOver: ui.NewSignal(false),
 		pinned: ui.NewSignal(false), widePopup: ui.NewSignal(false),
-		popupRoom:   ui.NewSignal(popupExpandedHeight),
+		popupRoom:     ui.NewSignal(popupExpandedHeight),
+		islandEnabled: ui.NewSignal(false), islandExpanded: ui.NewSignal(false),
+		islandHover: ui.NewSignal(false), islandDropOver: ui.NewSignal(false),
+		islandNotch: ui.NewSignal(notchGeometry{}), popupNotch: ui.NewSignal(notchGeometry{}),
 		settingsTab: ui.NewSignal("overview"),
 		pickerOpen:  ui.NewSignal(false), peekExpanded: ui.NewSignal(false),
 		pickerActive: ui.NewSignal(0), peekFocus: ui.NewSignal(-1), shownSeq: ui.NewSignal(0),
@@ -328,16 +349,38 @@ func (a *client) showError(err error) {
 	a.showErrorOn(nil, err)
 }
 
+func (a *client) rebuildTray() {
+	if !a.desktop || a.tray == nil {
+		return
+	}
+	a.tray.Destroy()
+	a.tray = nil
+	a.setupTray()
+}
+
 func (a *client) setupTray() {
-	menu := mygo.NewMenu([]*mygo.MenuItem{
+	items := []*mygo.MenuItem{
 		{Label: "搜索文件 (" + shortcutDisplay(a.shortcut.Peek()) + ")", Click: func(*mygo.MenuItem, *mygo.Window) { a.showPopup() }},
 		{Label: "设置与索引进度…", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings() }},
+	}
+	if islandSupported {
+		islandLabel := "显示顶部灵动岛"
+		if a.islandEnabled.Peek() {
+			islandLabel = "隐藏顶部灵动岛"
+		}
+		items = append(items,
+			mygo.Separator(),
+			&mygo.MenuItem{Label: islandLabel, Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleIslandEnabled() }},
+		)
+	}
+	items = append(items,
 		mygo.Separator(),
-		{Label: "刷新索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.refresh() }},
-		{Label: "暂停索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.pause() }},
+		&mygo.MenuItem{Label: "刷新索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.refresh() }},
+		&mygo.MenuItem{Label: "暂停索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.pause() }},
 		mygo.Separator(),
-		{Label: "退出 Kestray", Role: mygo.RoleQuit},
-	})
+		&mygo.MenuItem{Label: "退出 Kestray", Role: mygo.RoleQuit},
+	)
+	menu := mygo.NewMenu(items)
 	icon, template := trayIcon(runtime.GOOS)
 	tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:             "kestray",
@@ -378,7 +421,16 @@ func (a *client) focusAndSelectInput() {
 }
 
 func (a *client) showPopup() {
-	reopening := !a.popupVisible.Peek()
+	wasIsland := a.islandExpanded.Peek()
+	reopening := !a.popupVisible.Peek() || wasIsland
+	if wasIsland {
+		a.islandExpanded.Set(false)
+		if a.islandWin != nil {
+			resignIslandKey(a.islandWin)
+		}
+	}
+	a.islandHover.Set(false)
+	a.islandDropOver.Set(false)
 	a.popupVisible.Set(true)
 	a.pickerOpen.Set(false)
 	a.closePeek()
@@ -393,8 +445,10 @@ func (a *client) showPopup() {
 			a.popupWin.SetOpacity(float64(a.popupFade.Peek()))
 		}
 		a.popupWin.Show()
+		elevateIslandWindow(a.popupWin, false)
 		a.popupWin.Focus()
 	}
+	a.syncIslandWindow()
 	if a.popupCtx != nil {
 		a.popupCtx.Post(a.focusAndSelectInput)
 	} else {
@@ -402,8 +456,51 @@ func (a *client) showPopup() {
 	}
 }
 
+func (a *client) showIslandPopup() {
+	if !islandSupported || !a.islandEnabled.Peek() {
+		a.showPopup()
+		return
+	}
+	reopening := !a.popupVisible.Peek() || !a.islandExpanded.Peek()
+	if a.popupWin != nil && a.popupWin.IsVisible() {
+		a.popupWin.Hide()
+	}
+	a.islandHover.Set(false)
+	a.islandDropOver.Set(false)
+	a.islandExpanded.Set(true)
+	a.popupVisible.Set(true)
+	a.pickerOpen.Set(false)
+	a.closePeek()
+	a.shownSeq.Update(func(n int) int { return n + 1 })
+	a.refreshApps(false)
+	if reopening && a.popupExpandedPeek() {
+		a.requestSearch()
+	}
+	if a.islandWin != nil {
+		d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+		if !a.islandWin.IsVisible() || d.ID != a.islandDisplayID {
+			a.syncIslandDisplay(d)
+			_, stageH := islandStageSize(a.islandNotch.Peek())
+			a.popupRoom.Set(stageH - 20)
+			if !a.islandWin.IsVisible() {
+				a.islandWin.Show()
+				configureIslandNSWindow(a.islandWin)
+			}
+		}
+		a.islandWin.Focus()
+	}
+	if a.islandCtx != nil {
+		a.popupCtx = a.islandCtx
+		a.islandCtx.Post(a.focusAndSelectInput)
+	} else {
+		a.focusAndSelectInput()
+	}
+}
+
 func (a *client) hidePopup() {
+	wasIsland := a.islandExpanded.Peek()
 	a.cancelPopupRun()
+	a.islandExpanded.Set(false)
 	a.popupVisible.Set(false)
 	a.keepPopupOpenUntil = time.Time{}
 	a.pickerOpen.Set(false)
@@ -413,13 +510,20 @@ func (a *client) hidePopup() {
 	if strings.TrimSpace(a.query.Peek()) == "" && a.kind.Peek() == "" && a.imageQuery.Peek() == nil {
 		a.browsingRecent.Set(false)
 	}
+	if wasIsland && a.islandWin != nil {
+		resignIslandKey(a.islandWin)
+		if a.islandWin.IsVisible() {
+			return
+		}
+	}
 	if a.popupWin != nil && a.popupWin.IsVisible() {
 		a.popupWin.Hide()
 	}
+	a.syncIslandWindow()
 }
 
 func (a *client) togglePopup() {
-	if a.popupVisible.Peek() && !a.popupDismissing() {
+	if a.popupVisible.Peek() && !a.islandExpanded.Peek() && !a.popupDismissing() {
 		a.dismissPopup()
 	} else {
 		a.showPopup()
@@ -448,16 +552,29 @@ func (a *client) applyShortcut(acc string, persist bool) {
 		} else {
 			a.registeredShortcut = acc
 		}
-		if a.tray != nil {
-			a.tray.Destroy()
-			a.tray = nil
-			a.setupTray()
-		}
+		a.rebuildTray()
 	}
 	if persist && a.index != nil {
 		a.workers.Go(func() {
 			if err := a.index.SetShortcut(context.WithoutCancel(a.ctx), acc); err != nil {
 				a.post(a.ctx, func() { a.notice.Set(err.Error()) })
+			}
+		})
+	}
+}
+
+func (a *client) toggleIslandEnabled() {
+	next := !a.islandEnabled.Peek()
+	if !next && a.islandExpanded.Peek() {
+		a.hidePopup()
+	}
+	a.islandEnabled.Set(next)
+	a.rebuildTray()
+	a.syncIslandWindow()
+	if a.index != nil {
+		a.workers.Go(func() {
+			if err := a.index.SetIslandEnabled(context.WithoutCancel(a.ctx), next); err != nil {
+				a.post(a.ctx, func() { a.notice.Set("无法保存灵动岛设置 · " + err.Error()) })
 			}
 		})
 	}
@@ -509,6 +626,18 @@ func (a *client) start() {
 		a.applyShortcut(sc, false)
 	} else {
 		a.applyShortcut("Alt+Space", false)
+	}
+	if islandSupported && a.index != nil {
+		enabled, enabledErr := a.index.IslandEnabled(a.ctx)
+		a.uiPost(func() {
+			if enabledErr != nil {
+				a.notice.Set(enabledErr.Error())
+			} else {
+				a.islandEnabled.Set(enabled)
+			}
+			a.rebuildTray()
+			a.syncIslandWindow()
+		})
 	}
 	auto, err := a.index.AutoModel(a.ctx)
 	if err != nil {

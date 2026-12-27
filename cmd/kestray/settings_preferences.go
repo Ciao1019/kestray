@@ -45,6 +45,16 @@ func (a *client) launcherPage() {
 		})
 	})
 
+	if islandSupported {
+		section("灵动岛", nil, nil, func() {
+			settingRow(iconLayers, "顶部灵动岛", func() string {
+				return "在屏幕顶部常驻状态胶囊，支持悬停查看进度、滚轮/点击展开与拖入搜图；快捷键仍呼出居中搜索框"
+			}, func() {
+				toggle("顶部灵动岛", a.islandEnabled, nil, a.toggleIslandEnabled)
+			})
+		})
+	}
+
 	if a.desktop {
 		section("启动", nil, nil, func() {
 			settingRow(iconLogIn, "开机自动启动", func() string {
