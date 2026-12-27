@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · English
 
-<a href="mygo.json"><img src="https://img.shields.io/badge/version-0.0.1-F21158" alt="Version 0.0.1"></a>
+<a href="mygo.json"><img src="https://img.shields.io/badge/version-0.0.2-F21158" alt="Version 0.0.2"></a>
 <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-F25F11" alt="macOS and Windows">
 <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?logo=go&amp;logoColor=white" alt="Built natively with Go and MyGo"></a>
 <a href="https://kestray.wl.do"><img src="https://img.shields.io/badge/website-kestray.wl.do-2088ff" alt="Kestray Website"></a>
@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/3950d166-0f33-4e37-b5e5-2d18fafb8702
 <a href="https://kestray.wl.do/#download"><img src="docs/images/download-macos-en.svg" height="56" alt="Download Kestray for macOS — Apple Silicon and Intel"></a>
 <a href="https://kestray.wl.do/#download"><img src="docs/images/download-windows-en.svg" height="56" alt="Download Kestray for Windows — x64 Installer"></a>
 
-<sub>The current version is 0.0.1. Download from the <a href="https://kestray.wl.do/#download">official website</a> (auto-detects your device) or <a href="https://github.com/Ciao1019/kestray/releases">GitHub Releases</a>, or <a href="#build-from-source">build from source</a>.</sub>
+<sub>The current version is 0.0.2. Download from the <a href="https://kestray.wl.do/#download">official website</a> (auto-detects your device) or <a href="https://github.com/Ciao1019/kestray/releases">GitHub Releases</a>, or <a href="#build-from-source">build from source</a>.</sub>
 
 <br><br>
 

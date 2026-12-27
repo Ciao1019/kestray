@@ -4,7 +4,7 @@
 
 简体中文 · [English](README.en.md)
 
-<a href="mygo.json"><img src="https://img.shields.io/badge/version-0.0.1-F21158" alt="版本 0.0.1"></a>
+<a href="mygo.json"><img src="https://img.shields.io/badge/version-0.0.2-F21158" alt="版本 0.0.2"></a>
 <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-F25F11" alt="支持 macOS 与 Windows">
 <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?logo=go&amp;logoColor=white" alt="使用 Go 与 MyGo 原生开发"></a>
 <a href="https://kestray.wl.do"><img src="https://img.shields.io/badge/website-kestray.wl.do-2088ff" alt="Kestray 官网"></a>
@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/3950d166-0f33-4e37-b5e5-2d18fafb8702
 <a href="https://kestray.wl.do/#download"><img src="docs/images/download-macos-zh-CN.svg" height="56" alt="下载 Kestray macOS 版：Apple 芯片与 Intel"></a>
 <a href="https://kestray.wl.do/#download"><img src="docs/images/download-windows-zh-CN.svg" height="56" alt="下载 Kestray Windows 版：x64 安装程序"></a>
 
-<sub>当前版本为 0.0.1，可前往 <a href="https://kestray.wl.do/#download">官网下载</a>（自动匹配设备）或 <a href="https://github.com/Ciao1019/kestray/releases">GitHub Releases</a>，也可以直接<a href="#从源码运行">从源码运行</a>。</sub>
+<sub>当前版本为 0.0.2，可前往 <a href="https://kestray.wl.do/#download">官网下载</a>（自动匹配设备）或 <a href="https://github.com/Ciao1019/kestray/releases">GitHub Releases</a>，也可以直接<a href="#从源码运行">从源码运行</a>。</sub>
 
 <br><br>
 
