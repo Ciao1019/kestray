@@ -50,10 +50,15 @@ jobs:
 
       - name: Build desktop packages
         shell: bash
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: go tool mygo build -version "${{ steps.version.outputs.version }}" -platform darwin/arm64,darwin/amd64 -o dist-build
 
       - name: Collect release assets
         shell: bash
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY != '' }}
         run: |
           mkdir -p release-assets
           version="${{ steps.version.outputs.version }}"
@@ -68,6 +73,23 @@ jobs:
               exit 1
             fi
             cp "$src" "release-assets/${dest}"
+          done
+          for target in darwin-arm64 darwin-amd64; do
+            dir="dist-build/${target}"
+            manifest="${dir}/update-${target}.json"
+            archive="${dir}/kestray-${version}-${target}.tar.gz"
+            if [ "$HAS_UPDATER_KEY" = "true" ]; then
+              if [ ! -s "$manifest" ] || [ ! -s "$archive" ]; then
+                echo "Expected signed updater artifacts for ${target} in ${dir}" >&2
+                ls -laR "$dir" >&2 || true
+                exit 1
+              fi
+            fi
+            for f in "$manifest" "$archive" "${dir}"/*.delta; do
+              if [ -f "$f" ]; then
+                cp "$f" release-assets/
+              fi
+            done
           done
           ls -lh release-assets/
 
@@ -111,10 +133,15 @@ jobs:
 
       - name: Build desktop package
         shell: bash
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: go tool mygo build -version "${{ steps.version.outputs.version }}" -platform windows/amd64 -o dist-build
 
       - name: Collect release asset
         shell: bash
+        env:
+          HAS_UPDATER_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY != '' }}
         run: |
           mkdir -p release-assets
           version="${{ steps.version.outputs.version }}"
@@ -126,7 +153,22 @@ jobs:
             exit 1
           fi
           cp "$src" "release-assets/${dest}"
-          ls -lh "release-assets/${dest}"
+          dir="dist-build/windows-amd64"
+          manifest="${dir}/update-windows-amd64.json"
+          archive="${dir}/kestray-${version}-windows-amd64.tar.gz"
+          if [ "$HAS_UPDATER_KEY" = "true" ]; then
+            if [ ! -s "$manifest" ] || [ ! -s "$archive" ]; then
+              echo "Expected signed updater artifacts for windows-amd64 in ${dir}" >&2
+              ls -laR "$dir" >&2 || true
+              exit 1
+            fi
+          fi
+          for f in "$manifest" "$archive" "${dir}"/*.delta; do
+            if [ -f "$f" ]; then
+              cp "$f" release-assets/
+            fi
+          done
+          ls -lh release-assets/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

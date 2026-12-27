@@ -8,5 +8,9 @@
   "windows": {
     "icon": "design/logo/v2/kestray.ico"
   },
+  "updates": {
+    "publicKey": "AnUa+c62KH5lIVqkIAmomcwx3wZmKVVllo/U7PL2ukU=",
+    "github": "Ciao1019/kestray"
+  },
   "out": "build"
 }

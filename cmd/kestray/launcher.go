@@ -80,6 +80,16 @@ func (a *client) builtinCommands() []systemCommand {
 			},
 		},
 		{
+			id:       "check_updates",
+			title:    "检查软件更新",
+			subtitle: "Kestray · 检查并安装 GitHub Releases 上的新版本",
+			aliases:  []string{"update", "updates", "check update", "check for updates", "检查更新", "更新", "升级"},
+			run: func(c *client) {
+				c.hidePopup()
+				c.checkForUpdates()
+			},
+		},
+		{
 			id:       "copy_ip",
 			title:    "复制本机局域网 IP 地址",
 			subtitle: "网络工具 · 检测当前活跃 IPv4 地址并复制到剪贴板",

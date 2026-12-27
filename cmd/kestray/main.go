@@ -27,6 +27,7 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
+	registerUpdater()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var app *client
@@ -121,6 +122,7 @@ func main() {
 		if islandSupported {
 			app.initIslandWindow()
 		}
+		app.initUpdater()
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Print(err)
@@ -128,6 +130,10 @@ func main() {
 	mygo.GlobalShortcut.UnregisterAll()
 	cancel()
 	if app != nil {
+		if app.offUpdater != nil {
+			app.offUpdater()
+			app.offUpdater = nil
+		}
 		if app.offDisplays != nil {
 			app.offDisplays()
 			app.offDisplays = nil
@@ -201,6 +207,12 @@ type client struct {
 	islandNotch, popupNotch                *ui.Signal[notchGeometry]
 	islandDisplayID                        int64
 	offDisplays                            func()
+	updaterEnabled                         *ui.Signal[bool]
+	autoCheckUpdates, autoDownloadUpdates  *ui.Signal[bool]
+	availableUpdate                        *ui.Signal[string]
+	lastUpdateCheck                        *ui.Signal[time.Time]
+	offUpdater                             func()
+	runUpdateCheck                         func()
 	tray                                   *mygo.Tray
 	desktop, started                       bool
 	query, kind, loading, notice           *ui.Signal[string]
@@ -303,6 +315,9 @@ func newClient(ctx context.Context, index *search.Index, resources, models strin
 		islandEnabled: ui.NewSignal(false), islandExpanded: ui.NewSignal(false),
 		islandHover: ui.NewSignal(false), islandDropOver: ui.NewSignal(false),
 		islandNotch: ui.NewSignal(notchGeometry{}), popupNotch: ui.NewSignal(notchGeometry{}),
+		updaterEnabled:   ui.NewSignal(false),
+		autoCheckUpdates: ui.NewSignal(true), autoDownloadUpdates: ui.NewSignal(false),
+		availableUpdate: ui.NewSignal(""), lastUpdateCheck: ui.NewSignal(time.Time{}),
 		settingsTab: ui.NewSignal("overview"),
 		pickerOpen:  ui.NewSignal(false), peekExpanded: ui.NewSignal(false),
 		pickerActive: ui.NewSignal(0), peekFocus: ui.NewSignal(-1), shownSeq: ui.NewSignal(0),
@@ -373,8 +388,13 @@ func (a *client) setupTray() {
 			&mygo.MenuItem{Label: islandLabel, Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleIslandEnabled() }},
 		)
 	}
+	updateLabel := "检查更新…"
+	if avail := a.availableUpdate.Peek(); avail != "" {
+		updateLabel = "检查更新… (v" + avail + " 可用)"
+	}
 	items = append(items,
 		mygo.Separator(),
+		&mygo.MenuItem{Label: updateLabel, Click: func(*mygo.MenuItem, *mygo.Window) { a.checkForUpdates() }},
 		&mygo.MenuItem{Label: "刷新索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.refresh() }},
 		&mygo.MenuItem{Label: "暂停索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.pause() }},
 		mygo.Separator(),

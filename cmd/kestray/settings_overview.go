@@ -828,6 +828,7 @@ func (a *client) permissionRow() {
 func (a *client) maintenancePage() {
 	pageHeader("索引维护", "新增或修改的文件会自动更新；如果没搜到最新文件，可以手动刷新一下。")
 	a.maintenanceActions()
+	a.updateSection()
 	if a.access != nil {
 		section("权限", nil, nil, a.permissionRow)
 	}
