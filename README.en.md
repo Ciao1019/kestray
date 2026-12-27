@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · English · [Website](https://kestray.wl.do/) · [Releases](https://github.com/Ciao1019/kestray/releases)
 
-<a href="mygo.json"><img src="https://img.shields.io/badge/version-0.0.2-F21158" alt="Version 0.0.2"></a>
+<a href="mygo.json"><img src="https://img.shields.io/badge/version-0.0.3-F21158" alt="Version 0.0.3"></a>
 <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-F25F11" alt="macOS and Windows">
 <a href="https://github.com/egoist/mygo"><img src="https://img.shields.io/badge/built%20with-Go%20%2B%20MyGo-00ADD8?logo=go&amp;logoColor=white" alt="Built natively with Go and MyGo"></a>
 <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub%20Actions-2088ff?logo=githubactions&amp;logoColor=white" alt="CI workflow configuration"></a>
@@ -15,7 +15,7 @@
 <a href="https://kestray.wl.do/#download"><img src="docs/images/download-macos-en.svg" height="56" alt="Download Kestray for macOS — Apple Silicon and Intel"></a>
 <a href="https://kestray.wl.do/#download"><img src="docs/images/download-windows-en.svg" height="56" alt="Download Kestray for Windows — x64 Installer"></a>
 
-<sub>Version 0.0.2 · <a href="https://github.com/Ciao1019/kestray/releases">All Releases</a> · <a href="#build-from-source">Build from Source</a> · <a href="#local-only--models">Local-only &amp; Models</a></sub>
+<sub>Version 0.0.3 · <a href="https://github.com/Ciao1019/kestray/releases">All Releases</a> · <a href="#build-from-source">Build from Source</a> · <a href="#local-only--models">Local-only &amp; Models</a></sub>
 
 </div>
 

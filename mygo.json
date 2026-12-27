@@ -1,7 +1,7 @@
 {
   "name": "Kestray",
   "identifier": "com.ciao1019.kestray",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "copyright": "© 2026 Ciao1019. All rights reserved.",
   "main": "./cmd/kestray",
   "resourcesExclude": ["icon.png"],
