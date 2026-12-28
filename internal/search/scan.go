@@ -188,7 +188,7 @@ func (x *Index) children(ctx context.Context, d directory) (map[string]item, err
 
 // Compare just the direct children of a single directory. An unreadable
 // directory can't invalidate the rest of its disk or cause a mass deletion.
-func (x *Index) readDir(ctx context.Context, d directory, scope Scope, parents map[string]bool, recursive bool, p *Progress, enqueue func(directory), enqueuePrune func(directory), queue *[]pendingItem, deletes *[]int64, flush func() error) error {
+func (x *Index) readDir(ctx context.Context, d directory, scope Scope, filter ContentFilter, parents map[string]bool, recursive bool, p *Progress, enqueue func(directory), enqueuePrune func(directory), queue *[]pendingItem, deletes *[]int64, flush func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -269,7 +269,8 @@ func (x *Index) readDir(ctx context.Context, d directory, scope Scope, parents m
 		if f.kind == extract.Audio {
 			inScope = audioAllowed
 		}
-		if cloud || metadataOnly(d, path, name, dir) || (!dir && !inScope && f.kind != extract.Other) {
+		excludedContent := !dir && f.kind != extract.Other && (filter.Excludes(path, f.size) || extract.ExceedsLimit(path, f.size))
+		if cloud || metadataOnly(d, path, name, dir) || excludedContent || (!dir && !inScope && f.kind != extract.Other) {
 			f.state = nameOnly
 		} else if f.kind == extract.Document || f.kind == extract.PDF || f.kind == extract.Image {
 			f.state = pending
@@ -442,6 +443,7 @@ func (x *Index) scanDirs(ctx context.Context, dirs []directory, recursive bool, 
 	if err != nil {
 		return p, err
 	}
+	filter := x.ContentFilter()
 	// Traverse paths leading to selected folders before unrelated user trees.
 	parents := make(map[string]bool)
 	for path, enabled := range scope {
@@ -533,7 +535,7 @@ func (x *Index) scanDirs(ctx context.Context, dirs []directory, recursive bool, 
 		}
 		d.filesOnly = true
 		touched[d.id] = true
-		if err := x.readDir(ctx, d, scope, parents, false, &p, enqueue, enqueuePrune, &queue, &deletes, flush); err != nil {
+		if err := x.readDir(ctx, d, scope, filter, parents, false, &p, enqueue, enqueuePrune, &queue, &deletes, flush); err != nil {
 			return err
 		}
 		if len(queue)+len(deletes) > 0 {
@@ -569,7 +571,7 @@ func (x *Index) scanDirs(ctx context.Context, dirs []directory, recursive bool, 
 		if d.fresh && touched[d.id] {
 			d.fresh = false
 		}
-		if err := x.readDir(ctx, d, scope, parents, recursive, &p, enqueue, enqueuePrune, &queue, &deletes, flush); err != nil {
+		if err := x.readDir(ctx, d, scope, filter, parents, recursive, &p, enqueue, enqueuePrune, &queue, &deletes, flush); err != nil {
 			return p, err
 		}
 		if report != nil && p.Processed-lastReport >= scanBatchSize {

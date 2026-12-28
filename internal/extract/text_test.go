@@ -251,3 +251,36 @@ func TestEPUBSpineChapters(t *testing.T) {
 		t.Fatalf("unexpected chapter 2 text: %q", pages[1].Text)
 	}
 }
+
+func TestExceedsLimit(t *testing.T) {
+	cases := []struct {
+		name string
+		size int64
+		want bool
+	}{
+		{"data.json", 512 << 10, false},
+		{"data.json", (512 << 10) + 1, true},
+		{"app.js", 512 << 10, false},
+		{"app.js", (512 << 10) + 1, true},
+		{"server.log", 512 << 10, false},
+		{"server.log", (512 << 10) + 1, true},
+		{"note.md", 8 << 20, false},
+		{"note.md", (8 << 20) + 1, true},
+		{"readme.txt", 8 << 20, false},
+		{"readme.txt", (8 << 20) + 1, true},
+		{"report.docx", 50 << 20, false},
+		{"sheet.xlsx", 50 << 20, false},
+		{"deck.pptx", 50 << 20, false},
+		{"book.epub", 50 << 20, false},
+		{"scan.pdf", 500 << 20, false},
+		{"photo.png", 500 << 20, false},
+		{"voice.mp3", 500 << 20, false},
+		{"movie.mp4", 500 << 20, false},
+		{"blob.bin", 500 << 20, false},
+	}
+	for _, tc := range cases {
+		if got := ExceedsLimit(tc.name, tc.size); got != tc.want {
+			t.Fatalf("ExceedsLimit(%q, %d) = %v, want %v", tc.name, tc.size, got, tc.want)
+		}
+	}
+}

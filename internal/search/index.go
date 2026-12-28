@@ -28,6 +28,7 @@ type Index struct {
 	dependencyNames atomic.Bool // also read by the native watcher
 	activeScope     atomic.Pointer[Scope]
 	activeRoots     atomic.Pointer[[]string]
+	contentFilter   atomic.Pointer[ContentFilter]
 }
 
 type Drive struct {
@@ -206,6 +207,12 @@ func Open(dir string, privateDirs ...string) (*Index, error) {
 	if initialScope != nil {
 		x.activeScope.Store(&initialScope)
 	}
+	initialFilter, err := x.loadContentFilter(context.Background())
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	x.contentFilter.Store(&initialFilter)
 	if err = x.prepareModel(context.Background()); err != nil {
 		db.Close()
 		return nil, err

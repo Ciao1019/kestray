@@ -125,6 +125,24 @@ func isNonProseDocument(path string) bool {
 	return !isRichDocumentExt(ext) && !IsSemantic(path)
 }
 
+// ExceedsLimit reports whether a plain-text or data document exceeds the
+// built-in content extraction size limit and should be indexed by name only.
+// Rich archive formats (docx/xlsx/pptx/epub) and media/PDFs are checked
+// during extraction instead because container size does not match text bytes.
+func ExceedsLimit(path string, size int64) bool {
+	if Kind(path) != Document {
+		return false
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	if isRichDocumentExt(ext) {
+		return false
+	}
+	if isNonProseDocument(path) {
+		return size > maxDataText
+	}
+	return size > maxText
+}
+
 // IsSmallImage reports whether an image's decoded dimensions are smaller than
 // the OCR/visual threshold (e.g. UI icons and favicons).
 func IsSmallImage(path string) bool {

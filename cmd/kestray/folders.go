@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -48,6 +49,16 @@ type folderPicker struct {
 type folderDraft struct {
 	draft        *ui.Signal[search.Scope]
 	dependencies *ui.Signal[bool]
+	tab          *ui.Signal[string]
+	rules        *ui.Signal[[]search.ExtRule]
+	maxBytes     *ui.Signal[int64]
+	customSize   *ui.Signal[bool]
+	customNum    *ui.Signal[string]
+	customUnit   *ui.Signal[string]
+	addExt       *ui.Signal[string]
+	addHasSize   *ui.Signal[bool]
+	addSizeNum   *ui.Signal[string]
+	addSizeUnit  *ui.Signal[string]
 	saving       *ui.Signal[bool]
 	problem      *ui.Signal[string]
 }
@@ -92,7 +103,31 @@ func (p *folderPicker) save() {
 	if p.saving.Peek() {
 		return
 	}
-	if maps.Equal(scope, a.scope) && include == a.index.DependencyNames() {
+	if strings.TrimSpace(p.addExt.Peek()) != "" {
+		p.addRule()
+		if p.problem.Peek() != "" {
+			return
+		}
+	}
+	var maxBytes int64
+	if p.customSize.Peek() {
+		num := strings.TrimSpace(p.customNum.Peek())
+		if num != "" {
+			parsed, err := search.ParseSizeLimit(num + p.customUnit.Peek())
+			if err != nil {
+				p.problem.Set(err.Error())
+				return
+			}
+			maxBytes = parsed
+		}
+	} else {
+		maxBytes = p.maxBytes.Peek()
+	}
+	filter := (search.ContentFilter{
+		Rules:    slices.Clone(p.rules.Peek()),
+		MaxBytes: maxBytes,
+	}).Normalized()
+	if maps.Equal(scope, a.scope) && include == a.index.DependencyNames() && filter.Equal(a.index.ContentFilter()) {
 		a.choosing.Set(false)
 		return
 	}
@@ -104,7 +139,7 @@ func (p *folderPicker) save() {
 	a.drives.Set(nil)
 	a.requestSearch()
 	a.workers.Go(func() {
-		err := a.index.SetScopeOptions(a.ctx, scope, include)
+		err := a.index.SetScopeConfig(a.ctx, scope, include, filter)
 		a.post(a.ctx, func() {
 			a.savingScope = false
 			p.saving.Set(false)
@@ -131,12 +166,30 @@ func (a *client) folderPicker() {
 		}
 	}
 	depInit := false
+	var rulesInit []search.ExtRule
+	var maxInit int64
+	customInit := false
+	customNumInit := ""
+	customUnitInit := "MB"
 	if a.index != nil {
 		depInit = a.index.DependencyNames()
+		f := a.index.ContentFilter()
+		rulesInit = slices.Clone(f.Rules)
+		if isPresetSizeLimit(f.MaxBytes) {
+			maxInit = f.MaxBytes
+		} else {
+			customInit = true
+			customNumInit, customUnitInit = splitSizeNumberUnit(f.MaxBytes)
+		}
 	}
 	if a.scopeDraft == nil {
 		a.scopeDraft = &folderDraft{
 			draft: ui.NewSignalFunc(initial, nil), dependencies: ui.NewSignal(depInit),
+			tab: ui.NewSignal("dirs"), rules: ui.NewSignalFunc(rulesInit, nil),
+			maxBytes: ui.NewSignal(maxInit), customSize: ui.NewSignal(customInit),
+			customNum: ui.NewSignal(customNumInit), customUnit: ui.NewSignal(customUnitInit),
+			addExt: ui.NewSignal(""), addHasSize: ui.NewSignal(false),
+			addSizeNum: ui.NewSignal(""), addSizeUnit: ui.NewSignal("MB"),
 			saving: ui.NewSignal(false), problem: ui.NewSignal(""),
 		}
 	}
@@ -184,13 +237,14 @@ func (a *client) folderPicker() {
 		fill, s.Align(s.Center),
 		s.PaddingTop(31), s.PaddingBottom(24), s.PaddingLeft(gutter), s.PaddingRight(gutter),
 		s.When(func() bool { return first }, s.Justify(s.Center), s.PaddingTop(8)),
+		s.When(func() bool { return !first && p.tab.Get() == "filter" }, s.PaddingTop(20), s.PaddingBottom(16)),
 		s.When(small, s.PaddingTop(10), s.PaddingBottom(14)),
 	).Children(func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.MaxWidth(maxW),
 			s.When(func() bool { return !first }, s.Grow(1), s.Height(0)),
 			s.When(tight, s.Grow(1), s.Height(0)),
-			s.Gap(20), s.When(small, s.Gap(12)),
+			s.Gap(20), s.When(func() bool { return !first && p.tab.Get() == "filter" }, s.Gap(12)), s.When(small, s.Gap(12)),
 		).Children(func() {
 			if first {
 				ui.Column().Style(s.Gap(8)).Children(func() {
@@ -206,51 +260,56 @@ func (a *client) folderPicker() {
 				})
 				a.pickerModel()
 			} else {
-				pageHeader("索引范围", "电脑里所有文件名都能直接搜。勾选下面文件夹后，连里面的正文、图片文字和音视频内容也能搜到。")
+				pageHeader("索引范围", "所有文件名都能直接搜。勾选文件夹后可同时搜索正文、图片文字和音视频内容。")
+				p.scopeTabs()
 			}
 
-			ui.Column().Style(
-				s.Width(s.Fill), s.Gap(8),
-				s.When(func() bool { return !first }, s.Grow(1), s.Height(0)),
-				s.When(tight, s.Grow(1), s.Height(0)),
-			).Children(func() {
-				ui.Row().Style(line, s.Gap(2), s.NoShrink(true), s.MinHeight(24)).Children(func() {
-					ui.Text("索引目录").Role(ui.RoleHeading).Style(flex, stSection, s.When(small, s.FontSize(16)))
-					for _, opt := range []struct {
-						label string
-						on    bool
-					}{{"全选", true}, {"全不选", false}} {
-						o := opt
-						ui.Button(o.label).Style(stLink, s.Height(22), s.FontSize(12)).Disabled(p.saving).OnClick(func() {
-							p.draft.Set(search.Scope{"": o.on}.WithFolders(a.folders))
-						})
-					}
-				})
-				treeH := float32(len(roots)*folderRowHeight + 2)
+			ui.Show(func() bool { return first || p.tab.Get() == "dirs" }, func() {
 				ui.Column().Style(
-					s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0), s.BorderColor(stHair),
-					s.Height(treeH), s.MaxHeight(360), s.MinHeight(98), s.When(small, s.MinHeight(48)),
-					s.When(func() bool { return !first }, s.Grow(1), s.Height(0), s.MaxHeight(10000)),
-					s.When(tight, s.Grow(1), s.Height(0), s.MaxHeight(10000)),
+					s.Width(s.Fill), s.Gap(8),
+					s.When(func() bool { return !first }, s.Grow(1), s.Height(0)),
+					s.When(tight, s.Grow(1), s.Height(0)),
 				).Children(func() {
-					tree := ui.TreeBase(roots, func(n *folderNode) *folderNode { return n },
-						func(n *folderNode) []*folderNode { return n.children.Get() }, p.row)
-					tree.Select(ui.NewSignal[*folderNode](nil)).SelectionColor(s.Transparent)
-					tree.OnActivate(func(n *folderNode) {
-						if !p.saving.Peek() {
-							scope := p.draft.Peek()
-							p.draft.Set(scope.With(n.path, !scope.Includes(n.path) || scope.Mixed(n.path)))
+					ui.Row().Style(line, s.Gap(2), s.NoShrink(true), s.MinHeight(24)).Children(func() {
+						ui.Text("索引目录").Role(ui.RoleHeading).Style(flex, stSection, s.When(small, s.FontSize(16)))
+						for _, opt := range []struct {
+							label string
+							on    bool
+						}{{"全选", true}, {"全不选", false}} {
+							o := opt
+							ui.Button(o.label).Style(stLink, s.Height(22), s.FontSize(12)).Disabled(p.saving).OnClick(func() {
+								p.draft.Set(search.Scope{"": o.on}.WithFolders(a.folders))
+							})
 						}
 					})
-					tree.RowLabel(func(n *folderNode) string { return n.label }).RowHeight(folderRowHeight).
-						Overscan(6).
-						Style(s.Grow(1), s.Height(0), s.MinHeight(0), s.Overflow(s.Scroll), s.Background(s.Transparent), s.BorderWidth(0)).
-						Label("索引文件夹")
+					treeH := float32(len(roots)*folderRowHeight + 2)
+					ui.Column().Style(
+						s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0), s.BorderColor(stHair),
+						s.Height(treeH), s.MaxHeight(360), s.MinHeight(98), s.When(small, s.MinHeight(48)),
+						s.When(func() bool { return !first }, s.Grow(1), s.Height(0), s.MaxHeight(10000)),
+						s.When(tight, s.Grow(1), s.Height(0), s.MaxHeight(10000)),
+					).Children(func() {
+						tree := ui.TreeBase(roots, func(n *folderNode) *folderNode { return n },
+							func(n *folderNode) []*folderNode { return n.children.Get() }, p.row)
+						tree.Select(ui.NewSignal[*folderNode](nil)).SelectionColor(s.Transparent)
+						tree.OnActivate(func(n *folderNode) {
+							if !p.saving.Peek() {
+								scope := p.draft.Peek()
+								p.draft.Set(scope.With(n.path, !scope.Includes(n.path) || scope.Mixed(n.path)))
+							}
+						})
+						tree.RowLabel(func(n *folderNode) string { return n.label }).RowHeight(folderRowHeight).
+							Overscan(6).
+							Style(s.Grow(1), s.Height(0), s.MinHeight(0), s.Overflow(s.Scroll), s.Background(s.Transparent), s.BorderWidth(0)).
+							Label("索引文件夹")
+					})
+					ui.Row().Style(line, s.Padding(4, 0, 0, 0)).Children(func() {
+						ui.Checkbox(p.dependencies, "也搜程序依赖和缓存里的文件名").Style(s.FontSize(12.5), s.TextColor(stSub)).
+							Tooltip("包含代码依赖（如 node_modules）和软件缓存里的文件，平时一般不用开。").Disabled(p.saving)
+					})
 				})
-				ui.Row().Style(line, s.Padding(4, 0, 0, 0)).Children(func() {
-					ui.Checkbox(p.dependencies, "也搜程序依赖和缓存里的文件名").Style(s.FontSize(12.5), s.TextColor(stSub)).
-						Tooltip("包含代码依赖（如 node_modules）和软件缓存里的文件，平时一般不用开。").Disabled(p.saving)
-				})
+			}, func() {
+				p.filterPanel(small)
 			})
 
 			ui.Row().Style(line, s.Gap(10), s.NoShrink(true)).Children(func() {
@@ -286,6 +345,13 @@ func (a *client) folderPicker() {
 }
 
 const folderRowHeight = 46
+
+var stField = s.Of(
+	s.Width(s.Fill), s.Height(30), s.Padding(0, 10), s.Radius(7),
+	s.FontSize(12.5), s.TextColor(stInk), s.PlaceholderColor(stFaint), s.CaretColor(stBlue),
+	s.Background(stButtonBg), s.BorderWidth(1), s.BorderColor(stButtonEdge),
+	s.Focused(s.BorderColor(stBlue)),
+)
 
 // Only the standard roots represent content types. A nested folder called
 // "Music", for example, should still look like a regular folder.

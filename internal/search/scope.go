@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"kestray/internal/extract"
@@ -167,11 +168,28 @@ func (x *Index) DependencyNames() bool { return x.dependencyNames.Load() }
 
 // Dependency files can be searched by name only, independently of content scope.
 func (x *Index) SetScopeOptions(ctx context.Context, scope Scope, dependencyNames bool) error {
+	return x.SetScopeConfig(ctx, scope, dependencyNames, x.ContentFilter())
+}
+
+// SetScopeConfig atomically updates content scope, dependency-name indexing,
+// and content filter rules, dropping content and pending work for newly
+// excluded files while keeping filenames searchable.
+func (x *Index) SetScopeConfig(ctx context.Context, scope Scope, dependencyNames bool, filter ContentFilter) error {
 	if _, ok := scope[""]; !ok {
 		return errors.New("缺少默认索引范围")
 	}
+	filter = filter.Normalized()
+	if err := x.ensureSettings(ctx); err != nil {
+		return err
+	}
 	err := x.write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO preferences VALUES('dependency_names',?)", dependencyNames); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_exts',?)`, FormatExtRules(filter.Rules)); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_max_bytes',?)`, strconv.FormatInt(filter.MaxBytes, 10)); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM content_scope"); err != nil {
@@ -187,51 +205,17 @@ func (x *Index) SetScopeOptions(ctx context.Context, scope Scope, dependencyName
 			}
 			all = all && enabled
 		}
-		if all {
+		if all && filter.IsZero() {
 			return nil
 		}
-		var after int64
-		for {
-			rows, err := tx.QueryContext(ctx, `SELECT id,path,kind FROM files WHERE id>? AND state!=0
-				AND kind IN ('doc','pdf','image','audio','video') ORDER BY id LIMIT 512`, after)
-			if err != nil {
-				return err
-			}
-			var drop []any
-			count := 0
-			for rows.Next() {
-				var path, kind string
-				if err := rows.Scan(&after, &path, &kind); err != nil {
-					rows.Close()
-					return err
-				}
-				count++
-				if !scope.IncludesForKind(filepath.Dir(path), kind) {
-					drop = append(drop, after)
-				}
-			}
-			rows.Close()
-			if err := rows.Err(); err != nil {
-				return err
-			}
-			if len(drop) > 0 {
-				ids := "(" + strings.TrimSuffix(strings.Repeat("?,", len(drop)), ",") + ")"
-				if _, err := tx.ExecContext(ctx, "DELETE FROM parts WHERE source!='name' AND file IN "+ids, drop...); err != nil {
-					return err
-				}
-				if _, err := tx.ExecContext(ctx, "UPDATE files SET state=0,semantic=0,model='',problem='' WHERE id IN "+ids, drop...); err != nil {
-					return err
-				}
-			}
-			if count < 512 {
-				return nil
-			}
-		}
+		return dropExcludedContent(ctx, tx, scope, filter)
 	})
 	if err == nil {
 		x.dependencyNames.Store(dependencyNames)
-		cloned := maps.Clone(scope)
-		x.activeScope.Store(&cloned)
+		clonedScope := maps.Clone(scope)
+		x.activeScope.Store(&clonedScope)
+		clonedFilter := filter
+		x.contentFilter.Store(&clonedFilter)
 		x.vectors.invalidate()
 	}
 	return err
