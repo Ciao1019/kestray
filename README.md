@@ -17,6 +17,10 @@
 
 <sub>当前版本 0.0.3 · <a href="https://github.com/Ciao1019/kestray/releases">全部安装包</a> · <a href="#从源码运行">从源码运行</a> · <a href="#完全本地与模型">完全本地与模型</a></sub>
 
+<br><br>
+
+<a href="https://hellogithub.com/repository/Ciao1019/kestray" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=99286cacf3354c9695dcb852cd33f130&claim_uid=OTFpImdJ2BM4aef" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+
 </div>
 
 <br>
