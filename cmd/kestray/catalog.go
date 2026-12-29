@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"kestray/internal/search"
@@ -430,13 +431,35 @@ func (a *client) encode() {
 
 type change struct{ root, dir string }
 
+var errVolumeUnmounted = errors.New("volume unmounted")
+
+type rootWatcher interface {
+	Next(ctx context.Context) ([]string, error)
+	Close() error
+}
+
 // HintsOnly uses one native stream per volume (FSEvents on macOS,
 // ReadDirectoryChangesW on Windows) without a second in-memory file tree.
 func (a *client) monitor(ctx context.Context, roots []string, hints chan<- search.DirectoryChange) {
+	var rescanOnce sync.Once
+	rescanIfVolumesChanged := func() bool {
+		current, err := a.discover()
+		if err != nil || slices.Equal(current, roots) {
+			return false
+		}
+		rescanOnce.Do(func() {
+			a.post(ctx, func() {
+				a.scanningNames = false
+				a.silentScan = false
+				a.names.Set("")
+				a.refresh()
+			})
+		})
+		return true
+	}
 	for _, root := range roots {
-		w, err := mygo.WatchFiles(ctx, root, mygo.FileWatchOptions{
-			Recursive: true, HintsOnly: true, Debounce: 350 * time.Millisecond, MaxDelay: 1500 * time.Millisecond,
-			Ignore: func(rel string, _ bool) bool { return a.index.IgnoreChange(filepath.Join(root, rel)) },
+		w, err := watchRoot(ctx, root, func(rel string) bool {
+			return a.index.IgnoreChange(filepath.Join(root, rel))
 		})
 		if err != nil {
 			a.post(ctx, func() { a.notice.Set(root + " 暂时无法监听变更，可手动刷新") })
@@ -446,14 +469,18 @@ func (a *client) monitor(ctx context.Context, roots []string, hints chan<- searc
 			defer w.Close()
 			var lastRootHint time.Time
 			for {
-				events, err := w.Next(ctx)
+				dirs, err := w.Next(ctx)
 				if err != nil {
+					if errors.Is(err, errVolumeUnmounted) {
+						rescanIfVolumesChanged()
+						return
+					}
 					a.post(ctx, func() { a.notice.Set(root + " 的变更监听已停止，请刷新索引") })
 					return
 				}
 				// An overflow is reported as a single "." hint. Let the watcher
 				// coalesce bursts rather than continuously walking the volume.
-				if len(events) == 1 && events[0].Path == "." {
+				if len(dirs) == 1 && dirs[0] == "." {
 					if wait := 15*time.Second - time.Since(lastRootHint); wait > 0 {
 						select {
 						case <-ctx.Done():
@@ -464,8 +491,8 @@ func (a *client) monitor(ctx context.Context, roots []string, hints chan<- searc
 					lastRootHint = time.Now()
 				}
 				a.post(ctx, func() {
-					for _, event := range events {
-						path := filepath.Join(root, event.Path)
+					for _, rel := range dirs {
+						path := filepath.Join(root, rel)
 						a.changed[change{root, path}] = true
 						if a.scanningNames && a.scope.Includes(path) {
 							select {
@@ -487,14 +514,7 @@ func (a *client) monitor(ctx context.Context, roots []string, hints chan<- searc
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				current, err := a.discover()
-				if err == nil && !slices.Equal(current, roots) {
-					a.post(ctx, func() {
-						a.scanningNames = false
-						a.silentScan = false
-						a.names.Set("")
-						a.refresh()
-					})
+				if rescanIfVolumesChanged() {
 					return
 				}
 			}
