@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"kestray/internal/embedding"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -208,8 +209,8 @@ func (a *client) pickerGroups() []pickerGroup {
 		cat := f
 		types = append(types, pickerOption{
 			id:       "kind:" + cat.kind,
-			label:    cat.name,
-			subtitle: cat.subtitle,
+			label:    i18n.TC("filter", cat.name),
+			subtitle: i18n.T(cat.subtitle),
 			icon:     cat.icon,
 
 			checked: func(c *client) bool { return c.kind.Get() == cat.kind },
@@ -225,8 +226,8 @@ func (a *client) pickerGroups() []pickerGroup {
 	engines := []pickerOption{
 		{
 			id:       "engine:lexical",
-			label:    "关键词检索",
-			subtitle: "按文件名和正文匹配",
+			label:    i18n.T("关键词检索"),
+			subtitle: i18n.T("按文件名和正文匹配"),
 			icon:     iconSearch,
 
 			checked: func(c *client) bool { return !c.semanticSelected() },
@@ -240,8 +241,8 @@ func (a *client) pickerGroups() []pickerGroup {
 		},
 		{
 			id:       "engine:semantic",
-			label:    "语义检索",
-			subtitle: "按意思找文件",
+			label:    i18n.T("语义检索"),
+			subtitle: i18n.T("按意思找文件"),
 			icon:     iconBrainCircuit,
 
 			checked: (*client).semanticSelected,
@@ -253,8 +254,8 @@ func (a *client) pickerGroups() []pickerGroup {
 		},
 	}
 	return []pickerGroup{
-		{title: "检索类型", cols: pickerGridColumns, items: types},
-		{title: "检索引擎", cols: 2, items: engines},
+		{title: i18n.T("检索类型"), cols: pickerGridColumns, items: types},
+		{title: i18n.T("检索引擎"), cols: 2, items: engines},
 	}
 }
 
@@ -355,22 +356,22 @@ func (a *client) currentCapsuleMeta() (*ui.SVG, string) {
 	sem := a.server.Get() != nil
 	if k == "" {
 		if a.loading.Get() != "" {
-			return iconBrainCircuit, "加载模型…"
+			return iconBrainCircuit, i18n.T("加载模型…")
 		}
 		if sem {
-			return iconBrainCircuit, "全部 · 语义"
+			return iconBrainCircuit, i18n.T("全部 · 语义")
 		}
-		return iconLayers, "全部类型"
+		return iconLayers, i18n.T("全部类型")
 	}
 	for _, f := range filters {
 		if f.kind == k {
 			if sem {
-				return f.icon, f.name + " · 语义"
+				return f.icon, i18n.TC("filter", f.name) + i18n.T(" · 语义")
 			}
-			return f.icon, f.name
+			return f.icon, i18n.TC("filter", f.name)
 		}
 	}
-	return iconLayers, "全部类型"
+	return iconLayers, i18n.T("全部类型")
 }
 
 func (a *client) onPopupKey(e ui.KeyEvent) bool {
@@ -693,7 +694,7 @@ func (a *client) popupView() {
 
 	ui.Show(func() bool { return !a.islandSearchOpen() }, func() {
 		a.popupCtx = c
-		a.popupPanel(c)
+		ui.DynamicOn(a.language.Get, func(string) { a.popupPanel(c) })
 	})
 }
 
@@ -824,55 +825,55 @@ func (a *client) popupEmpty() {
 		ui.Text(func() string {
 			if a.searching.Get() {
 				if a.imageQuery.Get() != nil {
-					return "正在按画面检索…"
+					return i18n.T("正在按画面检索…")
 				}
-				return "正在检索…"
+				return i18n.T("正在检索…")
 			}
 			if a.imageQuery.Get() != nil {
 				if m := a.loading.Get(); m != "" {
 					return m
 				}
 				if a.server.Get() == nil {
-					return "以图搜图需要开启本地语义搜索"
+					return i18n.T("以图搜图需要开启本地语义搜索")
 				}
-				return "没有找到画面相近的文件"
+				return i18n.T("没有找到画面相近的文件")
 			}
 			if a.kind.Get() == search.App {
-				return "没有找到匹配的应用程序"
+				return i18n.T("没有找到匹配的应用程序")
 			}
 			if a.choosing.Get() {
-				return "尚未完成索引范围设置"
+				return i18n.T("尚未完成索引范围设置")
 			}
 			if len(a.drives.Get()) == 0 && a.working() {
-				return "正在初始化索引，请稍候…"
+				return i18n.T("正在初始化索引，请稍候…")
 			}
-			return "没有找到匹配的文件"
+			return i18n.T("没有找到匹配的文件")
 		}).Style(s.FontSize(13.5), s.FontWeight(s.Semibold), s.TextColor(qaText))
 		ui.Text(func() string {
 			if a.searching.Get() {
 				if a.imageQuery.Get() != nil {
-					return "正在比对本机图片与视频画面向量"
+					return i18n.T("正在比对本机图片与视频画面向量")
 				}
-				return "正在查询本机索引"
+				return i18n.T("正在查询本机索引")
 			}
 			if a.imageQuery.Get() != nil {
 				if a.server.Get() == nil {
-					return "在「设置 › 搜索与识别」中开启语义搜索后，即可粘贴、拖入或选图检索"
+					return i18n.T("在「设置 › 搜索与识别」中开启语义搜索后，即可粘贴、拖入或选图检索")
 				}
-				return "可尝试切换类型筛选，或等待目标文件夹完成语义向量生成"
+				return i18n.T("可尝试切换类型筛选，或等待目标文件夹完成语义向量生成")
 			}
 			if a.choosing.Get() {
-				return "打开设置与索引进度窗口即可选择文件夹并开始索引"
+				return i18n.T("打开设置与索引进度窗口即可选择文件夹并开始索引")
 			}
 			if a.working() && a.totals.Get().Read < a.totals.Get().Texts {
-				return "部分文档正文仍在后台提取，也可按 Tab 切换为全部类型"
+				return i18n.T("部分文档正文仍在后台提取，也可按 Tab 切换为全部类型")
 			}
-			return "试试更短的关键词，或按 Tab 切换检索类型"
+			return i18n.T("试试更短的关键词，或按 Tab 切换检索类型")
 		}).Style(s.FontSize(12), s.TextColor(qaSubtle))
 		ui.Show(func() bool {
 			return a.choosing.Get() || (a.imageQuery.Get() != nil && a.server.Get() == nil && a.loading.Get() == "")
 		}, func() {
-			btn := ui.Button("打开设置与索引进度").
+			btn := ui.Button(i18n.T("打开设置与索引进度")).
 				Style(
 					s.Padding(5, 12), s.Radius(9),
 					s.BorderWidth(1), s.BorderColor(qaBorder),
@@ -950,23 +951,23 @@ func (a *client) popupFooter(compact func() bool) {
 			ui.Show(func() bool { return !a.pickerOpen.Get() && !a.inPeek() }, a.ranStatus)
 		})
 		ui.Show(a.pickerOpen, func() {
-			footerItem(func() string { return "移动" }, "←", "↑", "↓", "→")
-			footerItem(func() string { return "切换" }, "↵")
-			footerItem(func() string { return "返回" }, "Esc")
+			footerItem(func() string { return i18n.T("移动") }, "←", "↑", "↓", "→")
+			footerItem(func() string { return i18n.T("切换") }, "↵")
+			footerItem(func() string { return i18n.T("返回") }, "Esc")
 		}, func() {
 			ui.Show(a.inPeek, func() {
-				footerItem(func() string { return "操作" }, "←", "→")
-				footerItem(func() string { return "返回列表" }, "Esc")
+				footerItem(func() string { return i18n.T("操作") }, "←", "→")
+				footerItem(func() string { return i18n.T("返回列表") }, "Esc")
 			}, func() {
 				ui.Show(func() bool { return len(a.hits.Get()) > 0 }, func() {
-					footerItem(func() string { return "移动" }, "↑", "↓")
+					footerItem(func() string { return i18n.T("移动") }, "↑", "↓")
 					ui.Show(func() bool { return !compact() }, func() {
-						footerItem(func() string { return "预览" }, "→")
+						footerItem(func() string { return i18n.T("预览") }, "→")
 					})
 					footerItem(func() string { return hitVerb(a.selected().Kind) }, "↵")
 				}, func() {
-					footerItem(func() string { return "筛选" }, "Tab")
-					footerItem(func() string { return "返回" }, "Esc")
+					footerItem(func() string { return i18n.T("筛选") }, "Tab")
+					footerItem(func() string { return i18n.T("返回") }, "Esc")
 				})
 			})
 		})

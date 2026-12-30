@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"kestray/internal/embedding"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -31,8 +32,8 @@ func newFolderNode(path string) *folderNode {
 		children: ui.NewSignalFunc([]*folderNode{}, nil),
 	}
 	if path == "" {
-		n.label = "其他本机位置"
-		n.status.Set("含其他本机磁盘")
+		n.label = i18n.T("其他本机位置")
+		n.status.Set(i18n.T("含其他本机磁盘"))
 		n.children.Set(nil)
 	}
 	return n
@@ -68,7 +69,7 @@ func (p *folderPicker) load(n *folderNode) {
 		return
 	}
 	n.started = true
-	n.status.Set("读取中…")
+	n.status.Set(i18n.T("读取中…"))
 	p.app.workers.Go(func() {
 		paths, count, err := p.app.index.FolderChildren(p.ctx, n.path)
 		p.app.post(p.ctx, func() {
@@ -79,13 +80,13 @@ func (p *folderPicker) load(n *folderNode) {
 			switch {
 			case errors.Is(err, os.ErrPermission):
 				n.started = false
-				n.status.Set("无访问权限")
+				n.status.Set(i18n.T("无访问权限"))
 			case errors.Is(err, os.ErrNotExist):
-				n.status.Set("未找到")
+				n.status.Set(i18n.T("未找到"))
 			case err != nil:
-				n.status.Set("暂不可用")
+				n.status.Set(i18n.T("暂不可用"))
 			default:
-				n.status.Set(fmt.Sprintf("%s 项", formatIntComma(count)))
+				n.status.Set(fmt.Sprintf(i18n.T("%s 项"), formatIntComma(count)))
 			}
 			n.children.Set(children)
 		})
@@ -144,7 +145,7 @@ func (p *folderPicker) save() {
 			a.savingScope = false
 			p.saving.Set(false)
 			if err != nil {
-				p.problem.Set("保存失败 · " + err.Error())
+				p.problem.Set(i18n.T("保存失败 · ") + err.Error())
 				return
 			}
 			a.scope = scope
@@ -203,7 +204,7 @@ func (a *client) folderPicker() {
 		} else {
 			// Listing Desktop, Documents or Downloads can itself cause a
 			// macOS consent prompt. Let the user open one, or grant access.
-			n.status.Set("展开查看")
+			n.status.Set(i18n.T("展开查看"))
 		}
 	}
 	if a.access != nil {
@@ -252,15 +253,15 @@ func (a *client) folderPicker() {
 						ui.Show(func() bool { return !small() }, func() {
 							itemIcon(iconSearch)
 						})
-						ui.Text("选择索引范围").Role(ui.RoleHeading).Style(s.FontSize(26), s.FontWeight(s.Semibold), s.LetterSpacing(-0.5), s.TextColor(stHeading), s.When(small, s.FontSize(20)))
+						ui.Text(i18n.T("选择索引范围")).Role(ui.RoleHeading).Style(s.FontSize(26), s.FontWeight(s.Semibold), s.LetterSpacing(-0.5), s.TextColor(stHeading), s.When(small, s.FontSize(20)))
 					})
 					ui.Show(func() bool { return !small() }, func() {
-						ui.Text("电脑里所有文件名都能直接搜。勾选下面文件夹后，连里面的正文、图片文字和音视频内容也能搜到。").Style(stDetail)
+						ui.Text(i18n.T("电脑里所有文件名都能直接搜。勾选下面文件夹后，连里面的正文、图片文字和音视频内容也能搜到。")).Style(stDetail)
 					})
 				})
 				a.pickerModel()
 			} else {
-				pageHeader("索引范围", "所有文件名都能直接搜。勾选文件夹后可同时搜索正文、图片文字和音视频内容。")
+				pageHeader(i18n.T("索引范围"), i18n.T("所有文件名都能直接搜。勾选文件夹后可同时搜索正文、图片文字和音视频内容。"))
 				p.scopeTabs()
 			}
 
@@ -271,11 +272,11 @@ func (a *client) folderPicker() {
 					s.When(tight, s.Grow(1), s.Height(0)),
 				).Children(func() {
 					ui.Row().Style(line, s.Gap(2), s.NoShrink(true), s.MinHeight(24)).Children(func() {
-						ui.Text("索引目录").Role(ui.RoleHeading).Style(flex, stSection, s.When(small, s.FontSize(16)))
+						ui.Text(i18n.T("索引目录")).Role(ui.RoleHeading).Style(flex, stSection, s.When(small, s.FontSize(16)))
 						for _, opt := range []struct {
 							label string
 							on    bool
-						}{{"全选", true}, {"全不选", false}} {
+						}{{i18n.T("全选"), true}, {i18n.T("全不选"), false}} {
 							o := opt
 							ui.Button(o.label).Style(stLink, s.Height(22), s.FontSize(12)).Disabled(p.saving).OnClick(func() {
 								p.draft.Set(search.Scope{"": o.on}.WithFolders(a.folders))
@@ -301,11 +302,11 @@ func (a *client) folderPicker() {
 						tree.RowLabel(func(n *folderNode) string { return n.label }).RowHeight(folderRowHeight).
 							Overscan(6).
 							Style(s.Grow(1), s.Height(0), s.MinHeight(0), s.Overflow(s.Scroll), s.Background(s.Transparent), s.BorderWidth(0)).
-							Label("索引文件夹")
+							Label(i18n.T("索引文件夹"))
 					})
 					ui.Row().Style(line, s.Padding(4, 0, 0, 0)).Children(func() {
-						ui.Checkbox(p.dependencies, "也搜程序依赖和缓存里的文件名").Style(s.FontSize(12.5), s.TextColor(stSub)).
-							Tooltip("包含代码依赖（如 node_modules）和软件缓存里的文件，平时一般不用开。").Disabled(p.saving)
+						ui.Checkbox(p.dependencies, i18n.T("也搜程序依赖和缓存里的文件名")).Style(s.FontSize(12.5), s.TextColor(stSub)).
+							Tooltip(i18n.T("包含代码依赖（如 node_modules）和软件缓存里的文件，平时一般不用开。")).Disabled(p.saving)
 					})
 				})
 			}, func() {
@@ -321,23 +322,23 @@ func (a *client) folderPicker() {
 					scope := p.draft.Get()
 					for _, on := range scope {
 						if on {
-							return "所有文件都在这台电脑上本地处理，不会上传"
+							return i18n.T("所有文件都在这台电脑上本地处理，不会上传")
 						}
 					}
-					return "仅索引文件名和文件夹名"
+					return i18n.T("仅索引文件名和文件夹名")
 				}).Style(flex, s.FontSize(12), s.TextColor(stSub), s.SingleLine(true),
 					s.When(func() bool { return p.problem.Get() != "" }, s.TextColor(stWarning))).TooltipTruncated()
 				if !first {
-					ui.Button("返回").Style(stButton, s.Height(30)).OnClick(back).Disabled(p.saving)
+					ui.Button(i18n.T("返回")).Style(stButton, s.Height(30)).OnClick(back).Disabled(p.saving)
 				}
 				ui.Button(func() string {
 					if p.saving.Get() {
-						return "正在应用…"
+						return i18n.T("正在应用…")
 					}
 					if first {
-						return "开始索引"
+						return i18n.T("开始索引")
 					}
-					return "保存范围"
+					return i18n.T("保存范围")
 				}).Style(stPrimary, s.Height(30), s.Padding(0, 16)).OnClick(p.save).Disabled(p.saving)
 			})
 		})
@@ -394,11 +395,11 @@ func (p *folderPicker) row(n *folderNode, row ui.TreeRow) {
 	row.Element().AccessMixed(func() bool { return checked.Get() == ui.CheckMixed }).Description(func() string {
 		switch checked.Get() {
 		case ui.CheckOn:
-			return "已勾选，按回车取消"
+			return i18n.T("已勾选，按回车取消")
 		case ui.CheckMixed:
-			return "部分勾选，按回车全选"
+			return i18n.T("部分勾选，按回车全选")
 		default:
-			return "未勾选，按回车选择"
+			return i18n.T("未勾选，按回车选择")
 		}
 	})
 	if row.HasChildren() {
@@ -426,14 +427,14 @@ func (p *folderPicker) row(n *folderNode, row ui.TreeRow) {
 			}).OnChange(func() {
 				p.draft.Set(p.draft.Peek().With(n.path, checked.Peek() == ui.CheckOn))
 			})
-			ui.Show(func() bool { return row.HasChildren() && n.status.Get() == "展开查看" }, func() {
-				ui.Button("展开查看").Label("查看 "+n.label+" 的子文件夹").OnClick(row.Toggle).
+			ui.Show(func() bool { return row.HasChildren() && n.status.Get() == i18n.T("展开查看") }, func() {
+				ui.Button(i18n.T("展开查看")).Label(i18n.T("查看 ")+n.label+i18n.T(" 的子文件夹")).OnClick(row.Toggle).
 					Style(stLink, s.Height(22), s.FontSize(12))
 			}, func() {
 				ui.Text(n.status).Style(s.FontSize(12), s.FontFeatures(`"tnum"`), s.TextColor(stFaint), s.NoWrap(true), s.NoShrink(true))
 			})
 			if row.HasChildren() {
-				ui.Button("").Label("展开或收起 "+n.label).Style(
+				ui.Button("").Label(i18n.T("展开或收起 ")+n.label).Style(
 					s.Width(22), s.Height(22), s.Padding(0), s.Radius(6), s.BorderWidth(0), s.NoShrink(true),
 					s.Background(s.Transparent), s.TextColor(stFaint),
 					s.Hover(s.Background(stFill), s.TextColor(stInk)),
@@ -452,39 +453,39 @@ func (a *client) pickerModel() {
 			ui.Row().Style(line, s.Gap(12)).Children(func() {
 				itemIcon(iconBrainCircuit)
 				ui.Column().Style(flex, s.Gap(2)).Children(func() {
-					ui.Text("本地语义搜索").Style(stTitle, s.NoWrap(true))
+					ui.Text(i18n.T("本地语义搜索")).Style(stTitle, s.NoWrap(true))
 					ui.Show(func() bool { return a.loading.Get() != "" }, func() {
 						ui.Text(a.loading).Style(stDetail, s.FontFeatures(`"tnum"`), s.SingleLine(true))
 					}, func() {
-						ui.Text("忘了原话也能按意思找文件 · 需下载约 865 MB 离线包").Style(stDetail, s.SingleLine(true)).
-							Tooltip("EmbeddingGemma 2，来自 hf-mirror.com")
+						ui.Text(i18n.T("忘了原话也能按意思找文件 · 需下载约 865 MB 离线包")).Style(stDetail, s.SingleLine(true)).
+							Tooltip(i18n.T("EmbeddingGemma 2，来自 hf-mirror.com"))
 					})
 				})
 				ui.Show(func() bool { return a.loading.Get() != "" }, func() {
 					ui.Button(func() string {
 						if a.downloaded.Get() >= 0 {
-							return "取消下载"
+							return i18n.T("取消下载")
 						}
-						return "取消"
+						return i18n.T("取消")
 					}).Style(stButton).OnClick(a.cancelModel)
 				}, func() {
 					ui.Show(func() bool { return a.server.Get() != nil }, func() {
 						ui.Row().Style(line, s.Gap(4), s.NoShrink(true)).Children(func() {
 							settingIcon(iconCheck, 14)
-							ui.Text("模型已就绪").Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(stInk))
+							ui.Text(i18n.T("模型已就绪")).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(stInk))
 						})
 					}, func() {
 						ui.Text(func() string {
 							if a.modelError.Get() != "" {
-								return "模型暂不可用"
+								return i18n.T("模型暂不可用")
 							}
-							return "语义搜索已关闭"
+							return i18n.T("语义搜索已关闭")
 						}).Style(s.FontSize(12), s.TextColor(stFaint), s.NoWrap(true)).Tooltip(a.modelError.Peek())
 						ui.Button(func() string {
 							if a.modelError.Get() != "" {
-								return "重试"
+								return i18n.T("重试")
 							}
-							return "开启"
+							return i18n.T("开启")
 						}).Style(stButton).
 							OnClick(func() { a.toggleModel(!embedding.Installed(a.models)) })
 					})
@@ -493,7 +494,7 @@ func (a *client) pickerModel() {
 			ui.Show(func() bool {
 				return a.loading.Get() != "" && (a.downloaded.Get() >= 0 || !c.Preferences().ReduceMotion)
 			}, func() {
-				progressBar(a.fraction, "模型下载进度")
+				progressBar(a.fraction, i18n.T("模型下载进度"))
 			})
 		})
 	})

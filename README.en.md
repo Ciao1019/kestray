@@ -46,6 +46,7 @@ Enabled by default on macOS, living right along the hardware camera notch:
 - **Local Semantic & Visual Search**: Powered by EmbeddingGemma 2 (768-dim) with an in-memory `int8` pre-filter. Search concepts and photos with plain text, or paste / drop an image to find similar visuals.
 - **Voice & Video Subtitles**: Reads `.lrc`/`.srt`/`.vtt` first and transcribes remaining audio via local `whisper.cpp` with inline clip playback. Videos index external/embedded subtitles, keyframe visual vectors, and hard-subtitle OCR, plus an opt-in audio transcription toggle for videos without subtitles.
 - **Launcher & Read-Only CLI / MCP**: App launching, quick commands, calculator, pin-on-top, system themes, plus read-only CLI and MCP endpoints for local tools.
+- **English & Chinese Interface**: Follows the system language, or pick one under **Settings › Shortcuts › Interface language**.
 
 ## Preview
 

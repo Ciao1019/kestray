@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"kestray/internal/i18n"
 )
 
 const (
@@ -83,7 +85,7 @@ func (w weight) check(src io.Reader, dst io.Writer) error {
 		return err
 	}
 	if n != w.size || fmt.Sprintf("%x", hash.Sum(nil)) != w.digest {
-		return errors.New("模型校验失败，请检查文件版本和完整性")
+		return errors.New(i18n.T("模型校验失败，请检查文件版本和完整性"))
 	}
 	return nil
 }

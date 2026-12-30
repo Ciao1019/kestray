@@ -20,6 +20,7 @@ import (
 
 	"kestray/internal/embedding"
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 )
 
 type Encoder interface {
@@ -287,7 +288,7 @@ func (x *Index) EncodeWithOptions(ctx context.Context, encoder Encoder, opts Enc
 		}
 		var err error
 		if !CanRead(f.path, f.size, f.modified) {
-			err = errors.New("文件已变更，请刷新")
+			err = errors.New(i18n.T("文件已变更，请刷新"))
 		} else {
 			err = x.encodeFile(ctx, encoder, batcher, f, refining)
 		}
@@ -342,7 +343,7 @@ func (x *Index) EncodeWithOptions(ctx context.Context, encoder Encoder, opts Enc
 		}
 		err := res.err
 		if err == nil && res.job.entry.media && !CanRead(res.job.file.path, res.job.file.size, res.job.file.modified) {
-			err = errors.New("媒体已变更，请刷新")
+			err = errors.New(i18n.T("媒体已变更，请刷新"))
 		}
 		if err != nil {
 			if recErr := recordError(res.job.file.id, res.job.file.path, err); recErr != nil {
@@ -669,7 +670,7 @@ func (x *Index) prepareMediaJob(ctx context.Context, f fileRow, refining bool) (
 		entry: fileVectors{file: f.id, refining: refining, media: f.kind == extract.Video || f.kind == extract.Audio},
 	}
 	if !CanRead(f.path, f.size, f.modified) {
-		job.prepErr = errors.New("文件已变更，请刷新")
+		job.prepErr = errors.New(i18n.T("文件已变更，请刷新"))
 		return job, nil
 	}
 	// OCR and transcription can append new text during inference. Capture
@@ -763,7 +764,7 @@ func (x *Index) encodeFile(ctx context.Context, encoder Encoder, batcher documen
 	}
 	entry := res.job.entry
 	if entry.media && !CanRead(f.path, f.size, f.modified) {
-		return errors.New("媒体已变更，请刷新")
+		return errors.New(i18n.T("媒体已变更，请刷新"))
 	}
 	entry.items = res.items
 	if !refining {
@@ -847,15 +848,23 @@ func (x *Index) saveVectors(ctx context.Context, batch []fileVectors) error {
 	})
 }
 
+// errImageFormat reports an image the model cannot take. It is a type, not a
+// value, so that it says itself in the language shown.
+type errImageFormat struct{}
+
+func (errImageFormat) Error() string {
+	return i18n.T("暂不支持该图片格式，请使用 PNG、JPEG、WebP 或 BMP")
+}
+
 // PrepareQueryImage validates raw image bytes (PNG, JPEG, BMP, or static WebP)
 // and converts WebP to JPEG in memory so llama.cpp can encode it directly.
 func PrepareQueryImage(data []byte) ([]byte, string, error) {
 	const limit = 24 << 20
 	if len(data) == 0 {
-		return nil, "", errors.New("图片内容为空")
+		return nil, "", errors.New(i18n.T("图片内容为空"))
 	}
 	if len(data) > limit {
-		return nil, "", errors.New("图片超过 24 MiB，无法用于以图搜图")
+		return nil, "", errors.New(i18n.T("图片超过 24 MiB，无法用于以图搜图"))
 	}
 	mime := http.DetectContentType(data)
 	switch mime {
@@ -869,7 +878,7 @@ func PrepareQueryImage(data []byte) ([]byte, string, error) {
 			return nil, "", err
 		}
 		if int64(cfg.Width)*int64(cfg.Height) > 24_000_000 {
-			return nil, "", errors.New("WebP 超过 2400 万像素，跳过画面向量")
+			return nil, "", errors.New(i18n.T("WebP 超过 2400 万像素，跳过画面向量"))
 		}
 		img, _, err := image.Decode(bytes.NewReader(data))
 		if err != nil {
@@ -881,7 +890,7 @@ func PrepareQueryImage(data []byte) ([]byte, string, error) {
 		}
 		return buf.Bytes(), "image/jpeg", nil
 	}
-	return nil, "", errors.New("暂不支持该图片格式，请使用 PNG、JPEG、WebP 或 BMP")
+	return nil, "", errImageFormat{}
 }
 
 // LoadQueryImage reads a local image file and normalizes it for visual search.
@@ -897,15 +906,15 @@ func LoadQueryImage(path string) ([]byte, string, error) {
 		return nil, "", err
 	}
 	if len(data) > limit {
-		return nil, "", errors.New("图片超过 24 MiB，跳过画面向量")
+		return nil, "", errors.New(i18n.T("图片超过 24 MiB，跳过画面向量"))
 	}
 	return PrepareQueryImage(data)
 }
 
 func picture(path string) ([]byte, error) {
 	data, _, err := LoadQueryImage(path)
-	if err != nil && strings.HasPrefix(err.Error(), "暂不支持") {
-		return nil, errors.New("当前格式仅支持 OCR")
+	if errors.Is(err, errImageFormat{}) {
+		return nil, errors.New(i18n.T("当前格式仅支持 OCR"))
 	}
 	return data, err
 }

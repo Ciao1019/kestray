@@ -17,10 +17,12 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"kestray/internal/embedding"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
 func main() {
+	i18n.SetLanguage(systemLanguage())
 	if handled, code := maybeRunCLI(os.Args[1:], os.Stdout, os.Stderr); handled {
 		os.Exit(code)
 	}
@@ -45,18 +47,19 @@ func main() {
 	mygo.App.WhenReady(func() {
 		data, err := mygo.App.Path(mygo.PathUserData)
 		if err != nil {
-			mygo.Dialog.Error("无法创建数据目录", err.Error())
+			mygo.Dialog.Error(i18n.T("无法创建数据目录"), err.Error())
 			mygo.App.Quit()
 			return
 		}
 		index, err := search.Open(filepath.Join(data, "index"))
 		if err != nil {
-			mygo.Dialog.Error("无法打开索引", err.Error())
+			mygo.Dialog.Error(i18n.T("无法打开索引"), err.Error())
 			mygo.App.Quit()
 			return
 		}
 		resources, _ := mygo.App.Path(mygo.PathResources)
 		app = newClient(ctx, index, resources, modelDir(resources, data), search.LocalRoots)
+		app.loadLanguage()
 		app.folders = standardFolders()
 		app.access = nativeDiskAccess()
 		app.live = true
@@ -88,7 +91,7 @@ func main() {
 
 		// The native material and shadow follow the panel all the way to its rounded edge.
 		app.popupWin = mygo.NewWindow(mygo.WindowOptions{
-			Title:         "Kestray 搜索",
+			Title:         i18n.T("Kestray 搜索"),
 			Panel:         true,
 			Hidden:        true,
 			Frameless:     true,
@@ -265,6 +268,7 @@ type client struct {
 	shortcut, shortcutError                *ui.Signal[string]
 	registeredShortcut                     string
 	openAtLogin                            *ui.Signal[bool]
+	language                               *ui.Signal[string]
 	input, peekInput                       *ui.TextInputElement
 	list                                   *ui.ListElement[search.Hit, int64]
 	listScroll                             *ui.ScrollState
@@ -326,6 +330,7 @@ func newClient(ctx context.Context, index *search.Index, resources, models strin
 		peekDraft: ui.NewSignal(""),
 		shortcut:  ui.NewSignal("Alt+Space"), shortcutError: ui.NewSignal(""),
 		openAtLogin: ui.NewSignal(false),
+		language:    ui.NewSignal(""),
 	}
 }
 
@@ -375,30 +380,30 @@ func (a *client) rebuildTray() {
 
 func (a *client) setupTray() {
 	items := []*mygo.MenuItem{
-		{Label: "搜索文件 (" + shortcutDisplay(a.shortcut.Peek()) + ")", Click: func(*mygo.MenuItem, *mygo.Window) { a.showPopup() }},
-		{Label: "设置与索引进度…", Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings() }},
+		{Label: i18n.T("搜索文件 (") + shortcutDisplay(a.shortcut.Peek()) + ")", Click: func(*mygo.MenuItem, *mygo.Window) { a.showPopup() }},
+		{Label: i18n.T("设置与索引进度…"), Click: func(*mygo.MenuItem, *mygo.Window) { a.showSettings() }},
 	}
 	if islandSupported {
-		islandLabel := "显示顶部灵动岛"
+		islandLabel := i18n.T("显示顶部灵动岛")
 		if a.islandEnabled.Peek() {
-			islandLabel = "隐藏顶部灵动岛"
+			islandLabel = i18n.T("隐藏顶部灵动岛")
 		}
 		items = append(items,
 			mygo.Separator(),
 			&mygo.MenuItem{Label: islandLabel, Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleIslandEnabled() }},
 		)
 	}
-	updateLabel := "检查更新…"
+	updateLabel := i18n.T("检查更新…")
 	if avail := a.availableUpdate.Peek(); avail != "" {
-		updateLabel = "检查更新… (v" + avail + " 可用)"
+		updateLabel = i18n.T("检查更新… (v") + avail + i18n.T(" 可用)")
 	}
 	items = append(items,
 		mygo.Separator(),
 		&mygo.MenuItem{Label: updateLabel, Click: func(*mygo.MenuItem, *mygo.Window) { a.checkForUpdates() }},
-		&mygo.MenuItem{Label: "刷新索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.refresh() }},
-		&mygo.MenuItem{Label: "暂停索引", Click: func(*mygo.MenuItem, *mygo.Window) { a.pause() }},
+		&mygo.MenuItem{Label: i18n.T("刷新索引"), Click: func(*mygo.MenuItem, *mygo.Window) { a.refresh() }},
+		&mygo.MenuItem{Label: i18n.T("暂停索引"), Click: func(*mygo.MenuItem, *mygo.Window) { a.pause() }},
 		mygo.Separator(),
-		&mygo.MenuItem{Label: "退出 Kestray", Role: mygo.RoleQuit},
+		&mygo.MenuItem{Label: i18n.T("退出 Kestray"), Role: mygo.RoleQuit},
 	)
 	menu := mygo.NewMenu(items)
 	icon, template := trayIcon(runtime.GOOS)
@@ -406,14 +411,14 @@ func (a *client) setupTray() {
 		ID:             "kestray",
 		Icon:           icon,
 		IconIsTemplate: template,
-		ToolTip:        "Kestray 本地搜索",
+		ToolTip:        i18n.T("Kestray 本地搜索"),
 		Menu:           menu,
 	})
 	if err != nil {
 		log.Println("tray:", err)
 		return
 	}
-	tray.SetAccessibilityLabel("Kestray 本地搜索")
+	tray.SetAccessibilityLabel(i18n.T("Kestray 本地搜索"))
 	a.tray = tray
 }
 
@@ -568,7 +573,7 @@ func (a *client) applyShortcut(acc string, persist bool) {
 			a.registeredShortcut = ""
 		}
 		if err := mygo.GlobalShortcut.Register(acc, a.togglePopup); err != nil {
-			a.shortcutError.Set("快捷键 " + shortcutDisplay(acc) + " 已被其他应用占用，请切换其他组合键")
+			a.shortcutError.Set(i18n.T("快捷键 ") + shortcutDisplay(acc) + i18n.T(" 已被其他应用占用，请切换其他组合键"))
 		} else {
 			a.registeredShortcut = acc
 		}
@@ -594,7 +599,7 @@ func (a *client) toggleIslandEnabled() {
 	if a.index != nil {
 		a.workers.Go(func() {
 			if err := a.index.SetIslandEnabled(context.WithoutCancel(a.ctx), next); err != nil {
-				a.post(a.ctx, func() { a.notice.Set("无法保存灵动岛设置 · " + err.Error()) })
+				a.post(a.ctx, func() { a.notice.Set(i18n.T("无法保存灵动岛设置 · ") + err.Error()) })
 			}
 		})
 	}
@@ -604,7 +609,7 @@ func (a *client) toggleOpenAtLogin() {
 	next := !a.openAtLogin.Peek()
 	if a.desktop {
 		if err := mygo.App.SetOpenAtLogin(next); err != nil {
-			a.toast("无法修改开机启动 · " + err.Error())
+			a.toast(i18n.T("无法修改开机启动 · ") + err.Error())
 			return
 		}
 	}
@@ -719,7 +724,7 @@ func (a *client) finish(err error) {
 	a.downloaded.Set(-1)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		a.modelError.Set(err.Error())
-		a.notice.Set("语义搜索暂不可用 · " + err.Error())
+		a.notice.Set(i18n.T("语义搜索暂不可用 · ") + err.Error())
 	}
 }
 
@@ -744,10 +749,10 @@ func (a *client) toggleModel(download bool) {
 		a.workers.Go(server.Close)
 		return
 	}
-	ctx := a.task("正在校验本地模型…")
+	ctx := a.task(i18n.T("正在校验本地模型…"))
 	if download {
 		a.downloaded.Set(0)
-		a.loading.Set("正在下载模型…")
+		a.loading.Set(i18n.T("正在下载模型…"))
 	}
 	a.workers.Go(func() {
 		path, err := embedding.ServerPath(a.resources)
@@ -756,14 +761,14 @@ func (a *client) toggleModel(download bool) {
 				if download {
 					a.post(ctx, func() {
 						a.downloaded.Set(n)
-						a.loading.Set(fmt.Sprintf("下载模型 · %.1f / %.1f MB  %d%%", float64(n)/1e6, float64(embedding.ModelBytes())/1e6, 100*n/embedding.ModelBytes()))
+						a.loading.Set(fmt.Sprintf(i18n.T("下载模型 · %.1f / %.1f MB  %d%%"), float64(n)/1e6, float64(embedding.ModelBytes())/1e6, 100*n/embedding.ModelBytes()))
 					})
 				}
 			})
 		}
 		var server *embedding.Server
 		if err == nil {
-			a.post(ctx, func() { a.downloaded.Set(-1); a.loading.Set("正在启动 EmbeddingGemma 2…") })
+			a.post(ctx, func() { a.downloaded.Set(-1); a.loading.Set(i18n.T("正在启动 EmbeddingGemma 2…")) })
 			life, stop := context.WithCancel(a.ctx)
 			detach := context.AfterFunc(ctx, stop)
 			server, err = embedding.Start(life, path, a.models, os.Stderr)
@@ -890,7 +895,7 @@ func (a *client) search(background bool) {
 			hits, err := a.index.SearchImage(ctx, server, imgBytes, q, kind)
 			a.post(ctx, func() {
 				if err != nil {
-					a.notice.Set("以图搜图不可用 · " + err.Error())
+					a.notice.Set(i18n.T("以图搜图不可用 · ") + err.Error())
 				} else {
 					follow := !background && automatic == a.chosen.Peek()
 					a.setHits(hits)
@@ -1005,7 +1010,7 @@ func (a *client) search(background bool) {
 				a.post(ctx, func() {
 					related = false
 					if err != nil {
-						a.notice.Set("语义搜索不可用 · " + err.Error())
+						a.notice.Set(i18n.T("语义搜索不可用 · ") + err.Error())
 					} else {
 						semantic = hits
 					}

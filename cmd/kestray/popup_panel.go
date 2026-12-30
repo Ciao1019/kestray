@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -271,7 +272,7 @@ func (a *client) popupPanel(c *ui.Context) {
 	})
 
 	ui.Column().Style(fill, s.Align(s.Center)).Children(func() {
-		ui.Column().Label("Kestray 搜索面板").Style(
+		ui.Column().Label(i18n.T("Kestray 搜索面板")).Style(
 			s.Width(s.Fill), s.MaxWidth(func() float32 {
 				if a.widePopup.Get() {
 					return popupWideWidth

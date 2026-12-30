@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kestray/internal/i18n"
 )
 
 // Prefer the system's video decoder and the built-in audio readers. Never
@@ -151,12 +153,12 @@ func ffmpegStream(ctx context.Context, cmd *exec.Cmd, read func(io.Reader) error
 	}
 	if waitErr != nil {
 		if bytes.Contains(log.buf.Bytes(), []byte("Library not loaded:")) {
-			return errors.New("本机 FFmpeg 缺少运行库，修复后请刷新索引")
+			return errors.New(i18n.T("本机 FFmpeg 缺少运行库，修复后请刷新索引"))
 		}
 		if strings.Contains(log.buf.String(), "matches no streams") && slices.Contains(cmd.Args, "0:a:0") {
 			return ErrNoAudio
 		}
-		return fmt.Errorf("FFmpeg 解码失败 %w", waitErr)
+		return fmt.Errorf(i18n.T("FFmpeg 解码失败 %w"), waitErr)
 	}
 	return nil
 }

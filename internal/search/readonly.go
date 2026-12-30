@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"kestray/internal/i18n"
 )
 
 // OpenReadOnly opens an existing Kestray SQLite catalog strictly in read-only,
@@ -15,7 +17,7 @@ import (
 // the running desktop app without acquiring any SQLite write lock.
 func OpenReadOnly(dir string) (*Index, error) {
 	if strings.TrimSpace(dir) == "" {
-		return nil, errors.New("未指定索引目录")
+		return nil, errors.New(i18n.T("未指定索引目录"))
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -27,7 +29,7 @@ func OpenReadOnly(dir string) (*Index, error) {
 	dbFile := filepath.Join(abs, "index.sqlite")
 	info, err := os.Stat(dbFile)
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, errors.New("未找到本机索引库 (" + dbFile + ")，请先启动 Kestray 桌面端完成初始化")
+		return nil, errors.New(i18n.T("未找到本机索引库 (") + dbFile + i18n.T(")，请先启动 Kestray 桌面端完成初始化"))
 	}
 
 	slash := filepath.ToSlash(dbFile)
@@ -50,7 +52,7 @@ func OpenReadOnly(dir string) (*Index, error) {
 	drives, err := x.Drives(context.Background())
 	if err != nil {
 		_ = reader.Close()
-		return nil, errors.New("无法读取索引库，请确认 Kestray 索引版本兼容: " + err.Error())
+		return nil, errors.New(i18n.T("无法读取索引库，请确认 Kestray 索引版本兼容: ") + err.Error())
 	}
 	roots := make([]string, len(drives))
 	for i, d := range drives {

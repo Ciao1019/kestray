@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -140,14 +141,14 @@ func (p *folderPicker) removeRule(ext string) {
 func (p *folderPicker) addRule() {
 	rawExt := strings.TrimSpace(p.addExt.Peek())
 	if rawExt == "" {
-		p.problem.Set("请先输入文件扩展名，例如 .json 或 pdf")
+		p.problem.Set(i18n.T("请先输入文件扩展名，例如 .json 或 pdf"))
 		return
 	}
 	expr := rawExt
 	if p.addHasSize.Peek() {
 		num := strings.TrimSpace(p.addSizeNum.Peek())
 		if num == "" {
-			p.problem.Set("请输入大小上限数值，例如 500")
+			p.problem.Set(i18n.T("请输入大小上限数值，例如 500"))
 			return
 		}
 		expr = rawExt + ">" + num + p.addSizeUnit.Peek()
@@ -210,8 +211,8 @@ func (p *folderPicker) scopeTabs() {
 					}
 				})
 			}
-			tabBtn("dirs", "索引目录", nil)
-			tabBtn("filter", "索引过滤", p.activeFilterCount)
+			tabBtn("dirs", i18n.T("索引目录"), nil)
+			tabBtn("filter", i18n.T("索引过滤"), p.activeFilterCount)
 		})
 	})
 }
@@ -260,23 +261,23 @@ func (p *folderPicker) filterPanel(small func() bool) {
 			card(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(11, 15), s.Gap(8), s.When(small, s.Padding(10, 12), s.Gap(8))).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
-						ui.Text("单文件大小上限").Style(stTitle, s.FontSize(13.5))
-						ui.Text("超过此大小的文件仅索引文件名。选「默认」时，数据与代码上限 512 KB，纯文本 8 MB。").Style(stDetail, s.FontSize(12))
+						ui.Text(i18n.T("单文件大小上限")).Style(stTitle, s.FontSize(13.5))
+						ui.Text(i18n.T("超过此大小的文件仅索引文件名。选「默认」时，数据与代码上限 512 KB，纯文本 8 MB。")).Style(stDetail, s.FontSize(12))
 					})
 					ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(6)).Children(func() {
 						for _, preset := range sizeLimitPresets {
 							pr := preset
 							active := func() bool { return !p.customSize.Get() && p.maxBytes.Get() == pr.bytes }
-							p.pillButton(pr.label, active, func() {
+							p.pillButton(i18n.T(pr.label), active, func() {
 								p.clearProblem()
 								p.customSize.Set(false)
 								p.maxBytes.Set(pr.bytes)
 							}, func() {
-								ui.Text(pr.label).Style(s.NoWrap(true))
+								ui.Text(i18n.T(pr.label)).Style(s.NoWrap(true))
 							})
 						}
 						customActive := p.customSize.Get
-						p.pillButton("自定义", customActive, func() {
+						p.pillButton(i18n.T("自定义"), customActive, func() {
 							p.clearProblem()
 							if !p.customSize.Peek() {
 								if cur := p.maxBytes.Peek(); cur > 0 {
@@ -287,20 +288,20 @@ func (p *folderPicker) filterPanel(small func() bool) {
 								p.customSize.Set(true)
 							}
 						}, func() {
-							ui.Text("自定义").Style(s.NoWrap(true))
+							ui.Text(i18n.T("自定义")).Style(s.NoWrap(true))
 						})
 					})
 					ui.Show(p.customSize.Get, func() {
 						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(8), s.PaddingTop(2)).Children(func() {
-							ui.Text("超过").Style(s.FontSize(12.5), s.TextColor(stSub), s.NoWrap(true))
-							ui.TextInput(p.customNum).Placeholder("如 200").
+							ui.Text(i18n.T("超过")).Style(s.FontSize(12.5), s.TextColor(stSub), s.NoWrap(true))
+							ui.TextInput(p.customNum).Placeholder(i18n.T("如 200")).
 								ReadOnly(p.saving).
 								OnChange(p.clearProblem).
 								OnSubmit(p.save).
-								Label("自定义大小上限数值").
+								Label(i18n.T("自定义大小上限数值")).
 								Style(stField, s.Width(96))
-							p.unitPicker("上限单位", p.customUnit)
-							ui.Text("仅索引文件名").Style(s.FontSize(12.5), s.TextColor(stSub), s.NoWrap(true))
+							p.unitPicker(i18n.T("上限单位"), p.customUnit)
+							ui.Text(i18n.T("仅索引文件名")).Style(s.FontSize(12.5), s.TextColor(stSub), s.NoWrap(true))
 						})
 					})
 				})
@@ -312,15 +313,15 @@ func (p *folderPicker) filterPanel(small func() bool) {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(11, 15), s.Gap(8), s.When(small, s.Padding(10, 12), s.Gap(8))).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 						ui.Row().Style(line, s.Width(s.Fill), s.Gap(8)).Children(func() {
-							ui.Text("排除的文件类型").Style(flex, stTitle, s.FontSize(13.5))
+							ui.Text(i18n.T("排除的文件类型")).Style(flex, stTitle, s.FontSize(13.5))
 							ui.Show(hasRules, func() {
-								ui.Button("清空全部").Style(stLink, s.Height(22), s.FontSize(12)).Disabled(p.saving).OnClick(func() {
+								ui.Button(i18n.T("清空全部")).Style(stLink, s.Height(22), s.FontSize(12)).Disabled(p.saving).OnClick(func() {
 									p.clearProblem()
 									p.rules.Set(nil)
 								})
 							})
 						})
-						ui.Text("点击常见类型一键排除全文索引，或添加自定义扩展名与单类型大小阈值（仍可搜文件名）。").Style(stDetail, s.FontSize(12))
+						ui.Text(i18n.T("点击常见类型一键排除全文索引，或添加自定义扩展名与单类型大小阈值（仍可搜文件名）。")).Style(stDetail, s.FontSize(12))
 					})
 
 					// Preset quick-toggle pills.
@@ -328,7 +329,7 @@ func (p *folderPicker) filterPanel(small func() bool) {
 						for _, ext := range filterExtPresets {
 							e := ext
 							active := func() bool { return p.hasRule(e) }
-							p.pillButton("快捷过滤 "+e, active, func() {
+							p.pillButton(i18n.T("快捷过滤 ")+e, active, func() {
 								p.togglePresetExt(e)
 							}, func() {
 								ui.Show(active, func() {
@@ -343,14 +344,14 @@ func (p *folderPicker) filterPanel(small func() bool) {
 
 					// Active rules chip list.
 					ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-						ui.Text("已生效规则").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stSub))
+						ui.Text(i18n.T("已生效规则")).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stSub))
 						ui.Show(hasRules, func() {
 							ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(6)).Children(func() {
 								ui.For(p.rules, func(r search.ExtRule) string {
 									return fmt.Sprintf("%s:%d", r.Ext, r.MaxBytes)
 								}, func(r search.ExtRule) {
 									label := formatRuleChip(r)
-									ui.ButtonBase().Label("移除规则 "+label).Disabled(p.saving).OnClick(func() {
+									ui.ButtonBase().Label(i18n.T("移除规则 ")+label).Disabled(p.saving).OnClick(func() {
 										p.removeRule(r.Ext)
 									}).Style(
 										line, s.Height(24), s.Padding(0, 7, 0, 9), s.Gap(4), s.Radius(999),
@@ -366,7 +367,7 @@ func (p *folderPicker) filterPanel(small func() bool) {
 								})
 							})
 						}, func() {
-							ui.Text("暂未添加类型规则，当前按默认规则索引内容").Style(s.FontSize(12), s.TextColor(stFaint))
+							ui.Text(i18n.T("暂未添加类型规则，当前按默认规则索引内容")).Style(s.FontSize(12), s.TextColor(stFaint))
 						})
 					})
 
@@ -374,13 +375,13 @@ func (p *folderPicker) filterPanel(small func() bool) {
 
 					// Visual composer for custom extension rules.
 					ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-						ui.Text("添加自定义规则").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stSub))
+						ui.Text(i18n.T("添加自定义规则")).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stSub))
 						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(8)).Children(func() {
-							ui.TextInput(p.addExt).Placeholder("扩展名，如 .parquet").
+							ui.TextInput(p.addExt).Placeholder(i18n.T("扩展名，如 .parquet")).
 								ReadOnly(p.saving).
 								OnChange(p.clearProblem).
 								OnSubmit(p.addRule).
-								Label("自定义扩展名").
+								Label(i18n.T("自定义扩展名")).
 								Style(stField, s.Width(148), s.When(small, s.Width(124)))
 
 							ui.Row().Style(
@@ -403,8 +404,8 @@ func (p *folderPicker) filterPanel(small func() bool) {
 										ui.Text(label).Style(s.NoWrap(true))
 									})
 								}
-								modeBtn("全部跳过", false)
-								modeBtn("超过大小", true)
+								modeBtn(i18n.T("全部跳过"), false)
+								modeBtn(i18n.T("超过大小"), true)
 							})
 
 							ui.Show(p.addHasSize.Get, func() {
@@ -413,13 +414,13 @@ func (p *folderPicker) filterPanel(small func() bool) {
 										ReadOnly(p.saving).
 										OnChange(p.clearProblem).
 										OnSubmit(p.addRule).
-										Label("规则大小数值").
+										Label(i18n.T("规则大小数值")).
 										Style(stField, s.Width(76))
-									p.unitPicker("规则单位", p.addSizeUnit)
+									p.unitPicker(i18n.T("规则单位"), p.addSizeUnit)
 								})
 							})
 
-							ui.Button("添加规则").Style(stButton, s.Height(30)).Disabled(p.saving).OnClick(p.addRule)
+							ui.Button(i18n.T("添加规则")).Style(stButton, s.Height(30)).Disabled(p.saving).OnClick(p.addRule)
 						})
 					})
 				})

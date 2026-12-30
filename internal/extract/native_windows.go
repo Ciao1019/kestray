@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"kestray/internal/i18n"
 )
 
 // The worker is scoped to one scan. Reuse the WinRT engine and tear down
@@ -79,7 +81,7 @@ func (r *Reader) recognize(ctx context.Context, path string, page int) (string, 
 	line, err := r.out.ReadBytes('\n')
 	if err != nil {
 		r.Close()
-		return "", fmt.Errorf("WinRT OCR 不可用 %w", err)
+		return "", fmt.Errorf(i18n.T("WinRT OCR 不可用 %w"), err)
 	}
 	var result struct{ Text, Error string }
 	if err := json.Unmarshal(line, &result); err != nil {

@@ -9,6 +9,8 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+
+	"kestray/internal/i18n"
 )
 
 // ErrNoAudio is normal for muted videos and screen recordings.
@@ -36,7 +38,7 @@ func mediaPath(ctx context.Context, path string) (string, error) {
 		return "", err
 	}
 	if !fi.Mode().IsRegular() || Placeholder(fi) {
-		return "", errors.New("媒体路径不是普通文件")
+		return "", errors.New(i18n.T("媒体路径不是普通文件"))
 	}
 	return path, nil
 }
@@ -57,7 +59,7 @@ func VideoFrames(ctx context.Context, path string, visit mediaVisit) error {
 		return err
 	}
 	if s.data == nil {
-		return errors.New("未能读取视频画面")
+		return errors.New(i18n.T("未能读取视频画面"))
 	}
 	if err := visit(s.start, s.end, s.data); err != nil {
 		return err
@@ -80,7 +82,7 @@ func VideoFrameAt(ctx context.Context, path string, ms int64) ([]byte, error) {
 		return nil, err
 	}
 	if len(data) == 0 {
-		return nil, errors.New("未能读取视频画面")
+		return nil, errors.New(i18n.T("未能读取视频画面"))
 	}
 	return data, ctx.Err()
 }
@@ -237,7 +239,7 @@ func (p *pcmChunks) flush() error {
 		return nil
 	}
 	if len(p.data)%2 != 0 {
-		return errors.New("音频解码数据不完整")
+		return errors.New(i18n.T("音频解码数据不完整"))
 	}
 	wav := make([]byte, 44+len(p.data))
 	copy(wav, "RIFF")

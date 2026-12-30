@@ -19,6 +19,8 @@ import (
 	"github.com/go-enry/go-enry/v2"
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/webp"
+
+	"kestray/internal/i18n"
 )
 
 const (
@@ -234,10 +236,10 @@ func (r *Reader) Read(ctx context.Context, path string) ([]Page, error) {
 					return nil, nil
 				}
 				if len(raw) > maxText {
-					return nil, formatError("正文超过 8 MiB，仅索引文件名")
+					return nil, formatError(i18n.T("正文超过 8 MiB，仅索引文件名"))
 				}
 				if !utf8.Valid(raw) {
-					return nil, formatError("文档不是 UTF-8 编码")
+					return nil, formatError(i18n.T("文档不是 UTF-8 编码"))
 				}
 				body = strings.TrimPrefix(string(raw), "\ufeff")
 			}
@@ -249,7 +251,7 @@ func (r *Reader) Read(ctx context.Context, path string) ([]Page, error) {
 		return nil, err
 	}
 	if len(body) > maxText {
-		return nil, formatError("正文超过 8 MiB，仅索引文件名")
+		return nil, formatError(i18n.T("正文超过 8 MiB，仅索引文件名"))
 	}
 	return []Page{{Text: body, OCR: Kind(path) == Image}}, nil
 }
@@ -272,7 +274,7 @@ func docx(path string) (string, error) {
 	for {
 		token, err := d.Token()
 		if src.N == 0 || text.Len() > maxText {
-			return "", formatError("Word 文档过大")
+			return "", formatError(i18n.T("Word 文档过大"))
 		}
 		if err == io.EOF {
 			return text.String(), nil

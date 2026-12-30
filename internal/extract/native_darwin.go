@@ -13,6 +13,8 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 	"golang.org/x/sys/unix"
+
+	"kestray/internal/i18n"
 )
 
 // Keep the system frameworks loaded. The Go process owns no OCR weights.
@@ -80,7 +82,7 @@ func recognize(ctx context.Context, initializer string, src objc.ID) (string, er
 	var failure objc.ID
 	requests := send(class("NSArray"), "arrayWithObject:", request)
 	if !objc.Send[bool](handler, objc.RegisterName("performRequests:error:"), requests, &failure) {
-		return "", fmt.Errorf("Apple Vision 识别失败 %s", value(send(failure, "localizedDescription")))
+		return "", fmt.Errorf(i18n.T("Apple Vision 识别失败 %s"), value(send(failure, "localizedDescription")))
 	}
 	results := send(request, "results")
 	lines := make([]string, 0, int(send(results, "count")))
@@ -100,7 +102,7 @@ func (r *Reader) pdf(ctx context.Context, path string) ([]Page, error) {
 	doc := send(send(class("PDFDocument"), "alloc"), "initWithURL:", fileURL(path))
 	defer send(doc, "release")
 	if doc == 0 || send(doc, "isLocked") != 0 {
-		return nil, errors.New("PDF 无法读取或已加密")
+		return nil, errors.New(i18n.T("PDF 无法读取或已加密"))
 	}
 	n := int(send(doc, "pageCount"))
 	var pages []Page
@@ -111,12 +113,12 @@ func (r *Reader) pdf(ctx context.Context, path string) ([]Page, error) {
 		}
 		p, err := pdfPage(ctx, doc, i, r.SkipOCR)
 		if err != nil && firstErr == nil {
-			firstErr = fmt.Errorf("第 %d 页 %w", i+1, err)
+			firstErr = fmt.Errorf(i18n.T("第 %d 页 %w"), i+1, err)
 		}
 		pages = append(pages, p)
 	}
 	if n > maxPages {
-		return pages, fmt.Errorf("PDF 只读取前 %d 页", maxPages)
+		return pages, fmt.Errorf(i18n.T("PDF 只读取前 %d 页"), maxPages)
 	}
 	return pages, firstErr
 }
@@ -132,7 +134,7 @@ func pdfPage(ctx context.Context, doc objc.ID, index int, skipOCR bool) (Page, e
 	img := send(page, "thumbnailOfSize:forBox:", size, 1)
 	data := send(img, "TIFFRepresentation")
 	if data == 0 {
-		return p, errors.New("PDF 页面渲染失败")
+		return p, errors.New(i18n.T("PDF 页面渲染失败"))
 	}
 	p.OCR = true
 	var err error

@@ -6,6 +6,8 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/i18n"
 )
 
 var appearances = []struct {
@@ -24,7 +26,7 @@ func (a *client) settingsAppearance(c *ui.Context) *ui.Signal[mygo.ThemeSource] 
 	if a.index != nil {
 		saved, err := a.index.Appearance(a.ctx)
 		if err != nil {
-			a.notice.Set("无法读取外观设置 · " + err.Error())
+			a.notice.Set(i18n.T("无法读取外观设置 · ") + err.Error())
 		} else if mode := mygo.ThemeSource(saved); mode == mygo.ThemeLight || mode == mygo.ThemeDark {
 			initial = mode
 		}
@@ -56,7 +58,7 @@ func (a *client) settingsAppearance(c *ui.Context) *ui.Signal[mygo.ThemeSource] 
 				<-before
 			}
 			if err := a.index.SetAppearance(context.WithoutCancel(a.ctx), string(next)); err != nil {
-				a.post(a.ctx, func() { a.notice.Set("无法保存外观设置 · " + err.Error()) })
+				a.post(a.ctx, func() { a.notice.Set(i18n.T("无法保存外观设置 · ") + err.Error()) })
 			}
 		})
 	})
@@ -82,7 +84,7 @@ func appearancePicker(c *ui.Context, mode *ui.Signal[mygo.ThemeSource]) {
 			ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: motionPress, Ease: motionEase}, Pose: true}),
 		).PassThrough(true).AccessHidden(true)
 		for _, option := range appearances {
-			ui.RadioBase(mode, option.mode).Label(option.label).Tooltip(option.label).Style(
+			ui.RadioBase(mode, option.mode).Label(i18n.T(option.label)).Tooltip(i18n.T(option.label)).Style(
 				s.Width(30), s.Height(24), s.Align(s.Center), s.Justify(s.Center), s.Radius(7),
 				s.TextColor(stSub), s.Hover(s.TextColor(stInk), s.Background(stHover)),
 				s.Checked(s.TextColor(stHeading)), s.Pressed(s.Scale(.9)), ui.Animate(stEase),
@@ -90,7 +92,7 @@ func appearancePicker(c *ui.Context, mode *ui.Signal[mygo.ThemeSource]) {
 				ui.Icon(option.icon).Style(s.FontSize(16))
 			})
 		}
-	}).Label("外观").Style(
+	}).Label(i18n.T("外观")).Style(
 		s.Position(s.Absolute), s.Top(func() float32 { return (max(toolbarHeight, bar.Get().Height) - 30) / 2 }),
 		s.Right(func() float32 { return max(20, bar.Get().Right+12) }),
 		s.Direction(s.Horizontal), s.Width(appearanceWidth), s.Height(30), s.Padding(3), s.Gap(0),

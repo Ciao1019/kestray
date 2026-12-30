@@ -14,6 +14,8 @@ import (
 	_ "github.com/egoist/mygo/audio/mp3"
 	_ "github.com/egoist/mygo/audio/mp4"
 	_ "github.com/egoist/mygo/audio/vorbis"
+
+	"kestray/internal/i18n"
 )
 
 // Clips streams 10 second windows, recording half-open millisecond offsets.
@@ -33,7 +35,7 @@ func Clips(ctx context.Context, path string, visit func(start, end int64, wav []
 	}
 	rate, channels := d.SampleRate(), d.Channels()
 	if rate <= 0 || rate > 192000 || channels < 1 || channels > 2 {
-		return errors.New("不支持此音频的采样率或声道数")
+		return errors.New(i18n.T("不支持此音频的采样率或声道数"))
 	}
 	samples := make([]float32, 10*rate*channels)
 	var frames int64

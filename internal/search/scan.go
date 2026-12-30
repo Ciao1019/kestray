@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 )
 
 // A saved filename is searchable immediately. Pending work survives a stop,
@@ -739,7 +740,7 @@ func (x *Index) Extract(ctx context.Context, report func(Progress)) (Progress, e
 				if CanRead(job.path, job.size, job.modified) {
 					pages, readErr = reader.Read(ctx, job.path)
 				} else {
-					readErr = errors.New("文件已更改或暂时不可读")
+					readErr = errors.New(i18n.T("文件已更改或暂时不可读"))
 				}
 				results <- extractResult{id: job.id, path: job.path, pages: pages, err: readErr}
 			}

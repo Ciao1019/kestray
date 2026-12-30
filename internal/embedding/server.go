@@ -15,6 +15,8 @@ import (
 	"runtime"
 	"strconv"
 	"time"
+
+	"kestray/internal/i18n"
 )
 
 func ServerPath(resources string) (string, error) {
@@ -24,7 +26,7 @@ func ServerPath(resources string) (string, error) {
 	}
 	if chosen := os.Getenv("KESTRAY_LLAMA_SERVER"); chosen != "" {
 		if !filepath.IsAbs(chosen) {
-			return "", errors.New("请指定 llama-server 绝对路径")
+			return "", errors.New(i18n.T("请指定 llama-server 绝对路径"))
 		}
 		return chosen, nil
 	}
@@ -37,7 +39,7 @@ func ServerPath(resources string) (string, error) {
 	if path, err := exec.LookPath(name); err == nil && filepath.IsAbs(path) {
 		return path, nil
 	}
-	return "", errors.New("找不到 llama-server，请先安装 llama.cpp 或设置 KESTRAY_LLAMA_SERVER")
+	return "", errors.New(i18n.T("找不到 llama-server，请先安装 llama.cpp 或设置 KESTRAY_LLAMA_SERVER"))
 }
 
 type Server struct {
@@ -179,12 +181,12 @@ func Start(ctx context.Context, binary, dir string, diagnostics io.Writer) (*Ser
 		case <-startup.Done():
 			s.Close()
 			if lastErr != nil {
-				return nil, fmt.Errorf("模型启动超时 %w", lastErr)
+				return nil, fmt.Errorf(i18n.T("模型启动超时 %w"), lastErr)
 			}
 			return nil, startup.Err()
 		case <-s.done:
 			s.Close()
-			return nil, errors.New("llama-server 已退出，请检查版本和模型文件")
+			return nil, errors.New(i18n.T("llama-server 已退出，请检查版本和模型文件"))
 		case <-tick.C:
 			_, lastErr = s.Query(startup, "Kestray")
 			if lastErr == nil {

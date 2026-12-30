@@ -8,6 +8,8 @@ import (
 	"github.com/egoist/mygo/plugins/permissionflow"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/i18n"
 )
 
 // Full Disk Access has no macOS consent sheet. Only an explicit click
@@ -78,7 +80,7 @@ func (a *client) updateDiskAccess(guide bool) {
 			d.cancel = nil
 			if err != nil {
 				if guide {
-					a.toast("请打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」")
+					a.toast(i18n.T("请打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」"))
 				}
 				status = permissionflow.Unknown
 			}
@@ -111,12 +113,12 @@ func (a *client) diskAccessBanner() {
 			settingIcon(iconShield, 16)
 			ui.Text(func() string {
 				if narrow() {
-					return "开启完全磁盘访问权限，搜索更多文件。"
+					return i18n.T("开启完全磁盘访问权限，搜索更多文件。")
 				}
-				return "为 Kestray 开启完全磁盘访问权限，即可搜索更多受保护位置中的文件。"
+				return i18n.T("为 Kestray 开启完全磁盘访问权限，即可搜索更多受保护位置中的文件。")
 			}).Style(flex, s.FontSize(12.5), s.LineHeight(1.4), s.TextColor(stInk))
-			ui.Button("打开隐私设置").Style(stButton, s.Height(26), s.FontSize(12)).OnClick(a.requestDiskAccess)
-			closeButton("关闭权限提示", func() { d.dismissed.Set(true) })
+			ui.Button(i18n.T("打开隐私设置")).Style(stButton, s.Height(26), s.FontSize(12)).OnClick(a.requestDiskAccess)
+			closeButton(i18n.T("关闭权限提示"), func() { d.dismissed.Set(true) })
 		})
 	})
 }

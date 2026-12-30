@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -30,10 +31,10 @@ type systemCommand struct {
 
 func trashConfirmation() mygo.MessageOptions {
 	return mygo.MessageOptions{
-		Title:              "清空废纸篓",
-		Message:            "确定要永久清空废纸篓中的所有项目吗？",
-		Detail:             "此操作无法撤销。",
-		Buttons:            []string{"取消", "清空废纸篓"},
+		Title:              i18n.T("清空废纸篓"),
+		Message:            i18n.T("确定要永久清空废纸篓中的所有项目吗？"),
+		Detail:             i18n.T("此操作无法撤销。"),
+		Buttons:            []string{i18n.T("取消"), i18n.T("清空废纸篓")},
 		DefaultButton:      0,
 		CancelButton:       0,
 		DestructiveButtons: []int{1},
@@ -42,28 +43,28 @@ func trashConfirmation() mygo.MessageOptions {
 
 func (a *client) builtinCommands() []systemCommand {
 	power := systemCommand{
-		id: "lock_screen", title: "锁定屏幕", subtitle: "系统安全 · 锁定当前 Windows 会话",
+		id: "lock_screen", title: i18n.T("锁定屏幕"), subtitle: i18n.T("系统安全 · 锁定当前 Windows 会话"),
 		aliases: []string{"lock", "lock screen", "锁屏", "锁定屏幕"},
 		run: func(c *client) {
 			c.hidePopup()
 			c.workers.Go(func() {
 				if err := lockOrSleepScreen(); err != nil {
-					c.post(c.ctx, func() { c.toast("操作失败 · " + err.Error()) })
+					c.post(c.ctx, func() { c.toast(i18n.T("操作失败 · ") + err.Error()) })
 				}
 			})
 		},
 	}
 	if runtime.GOOS == "darwin" {
 		power.id = "display_sleep"
-		power.title = "关闭显示器"
-		power.subtitle = "系统电源 · 仅息屏，锁定时间取决于系统设置"
+		power.title = i18n.T("关闭显示器")
+		power.subtitle = i18n.T("系统电源 · 仅息屏，锁定时间取决于系统设置")
 		power.aliases = []string{"display sleep", "sleep", "息屏", "显示器休眠"}
 	}
 	cmds := []systemCommand{
 		{
 			id:       "settings",
-			title:    "打开 Kestray 设置与索引进度",
-			subtitle: "Kestray · 索引进度、搜索与识别、快捷键",
+			title:    i18n.T("打开 Kestray 设置与索引进度"),
+			subtitle: i18n.T("Kestray · 索引进度、搜索与识别、快捷键"),
 			aliases:  []string{"settings", "preferences", "kestray", "设置", "索引进度", "偏好设置"},
 			run: func(c *client) {
 				c.showSettings()
@@ -71,8 +72,8 @@ func (a *client) builtinCommands() []systemCommand {
 		},
 		{
 			id:       "refresh",
-			title:    "立即刷新文件索引",
-			subtitle: "Kestray · 增量扫描本机磁盘最新变更",
+			title:    i18n.T("立即刷新文件索引"),
+			subtitle: i18n.T("Kestray · 增量扫描本机磁盘最新变更"),
 			aliases:  []string{"refresh", "reindex", "rescan", "刷新索引", "重新扫描", "更新索引"},
 			run: func(c *client) {
 				c.hidePopup()
@@ -81,8 +82,8 @@ func (a *client) builtinCommands() []systemCommand {
 		},
 		{
 			id:       "check_updates",
-			title:    "检查软件更新",
-			subtitle: "Kestray · 检查并安装 GitHub Releases 上的新版本",
+			title:    i18n.T("检查软件更新"),
+			subtitle: i18n.T("Kestray · 检查并安装 GitHub Releases 上的新版本"),
 			aliases:  []string{"update", "updates", "check update", "check for updates", "检查更新", "更新", "升级"},
 			run: func(c *client) {
 				c.hidePopup()
@@ -91,28 +92,28 @@ func (a *client) builtinCommands() []systemCommand {
 		},
 		{
 			id:       "copy_ip",
-			title:    "复制本机局域网 IP 地址",
-			subtitle: "网络工具 · 检测当前活跃 IPv4 地址并复制到剪贴板",
+			title:    i18n.T("复制本机局域网 IP 地址"),
+			subtitle: i18n.T("网络工具 · 检测当前活跃 IPv4 地址并复制到剪贴板"),
 			aliases:  []string{"ip", "local ip", "lan ip", "ipv4", "本机ip", "局域网地址"},
 			run: func(c *client) {
 				ip := detectLocalIPv4()
 				if ip == "" {
-					c.showErrorOn(c.popupCtx, errors.New("未检测到活跃的局域网 IPv4 地址"))
+					c.showErrorOn(c.popupCtx, errors.New(i18n.T("未检测到活跃的局域网 IPv4 地址")))
 					return
 				}
-				c.copyTextFromPopup(ip, "已复制本机 IP: "+ip)
+				c.copyTextFromPopup(ip, i18n.T("已复制本机 IP: ")+ip)
 			},
 		},
 		{
 			id:       "dark_mode",
-			title:    "切换系统深色 / 浅色外观",
-			subtitle: "系统外观 · 一键切换桌面深色与浅色主题",
+			title:    i18n.T("切换系统深色 / 浅色外观"),
+			subtitle: i18n.T("系统外观 · 一键切换桌面深色与浅色主题"),
 			aliases:  []string{"dark mode", "light mode", "theme", "appearance", "深色模式", "浅色模式", "暗黑模式", "切换外观", "夜间模式"},
 			run: func(c *client) {
 				c.hidePopup()
 				c.workers.Go(func() {
 					if err := toggleSystemDarkMode(); err != nil {
-						c.post(c.ctx, func() { c.toast("切换外观失败 · " + err.Error()) })
+						c.post(c.ctx, func() { c.toast(i18n.T("切换外观失败 · ") + err.Error()) })
 					}
 				})
 			},
@@ -120,8 +121,8 @@ func (a *client) builtinCommands() []systemCommand {
 		power,
 		{
 			id:       "empty_trash",
-			title:    "清空废纸篓",
-			subtitle: "系统维护 · 永久清理废纸篓中的已删除文件",
+			title:    i18n.T("清空废纸篓"),
+			subtitle: i18n.T("系统维护 · 永久清理废纸篓中的已删除文件"),
 			aliases:  []string{"trash", "empty trash", "recycle bin", "清空废纸篓", "清空回收站"},
 			run: func(c *client) {
 				if !c.desktop {
@@ -134,9 +135,9 @@ func (a *client) builtinCommands() []systemCommand {
 						return
 					}
 					if err := emptySystemTrash(); err != nil {
-						c.post(c.ctx, func() { c.toast("清空废纸篓失败 · " + err.Error()) })
+						c.post(c.ctx, func() { c.toast(i18n.T("清空废纸篓失败 · ") + err.Error()) })
 					} else {
-						c.post(c.ctx, func() { c.toast("废纸篓已清空") })
+						c.post(c.ctx, func() { c.toast(i18n.T("废纸篓已清空")) })
 					}
 				})
 			},
@@ -145,16 +146,16 @@ func (a *client) builtinCommands() []systemCommand {
 	if runtime.GOOS == "darwin" {
 		cmds = append(cmds, systemCommand{
 			id:       "toggle_hidden",
-			title:    "切换访达显示隐藏文件",
-			subtitle: "访达设置 · 切换 Finder 是否显示以点号开头的隐藏文件",
+			title:    i18n.T("切换访达显示隐藏文件"),
+			subtitle: i18n.T("访达设置 · 切换 Finder 是否显示以点号开头的隐藏文件"),
 			aliases:  []string{"hidden files", "dotfiles", "finder hidden", "隐藏文件", "显示隐藏文件"},
 			run: func(c *client) {
 				c.hidePopup()
 				c.workers.Go(func() {
 					if err := toggleFinderHiddenFiles(); err != nil {
-						c.post(c.ctx, func() { c.toast("切换失败 · " + err.Error()) })
+						c.post(c.ctx, func() { c.toast(i18n.T("切换失败 · ") + err.Error()) })
 					} else {
-						c.post(c.ctx, func() { c.toast("已切换访达隐藏文件显示状态") })
+						c.post(c.ctx, func() { c.toast(i18n.T("已切换访达隐藏文件显示状态")) })
 					}
 				})
 			},
@@ -204,7 +205,7 @@ func friendlyAppSubtitle(app mygo.InstalledApp) string {
 		}
 	case "windows":
 		if strings.HasPrefix(app.Path, "shell:") {
-			loc = "Windows 应用"
+			loc = i18n.T("Windows 应用")
 		} else {
 			loc = filepath.Dir(app.Path)
 		}
@@ -495,7 +496,7 @@ func (a *client) finishPopupAction(message string, err error) {
 func (a *client) executeHit(h search.Hit) {
 	switch h.Kind {
 	case search.Calc:
-		a.copyTextFromPopup(h.Body, "计算结果已复制: "+h.Body)
+		a.copyTextFromPopup(h.Body, i18n.T("计算结果已复制: ")+h.Body)
 		return
 	case search.Command:
 		a.recordHitUsage(h)
@@ -516,19 +517,19 @@ func (a *client) executeHit(h search.Hit) {
 			}
 		}
 		if a.launchApp != nil {
-			a.finishPopupAction("已启动："+h.Name(), a.launchApp(app))
+			a.finishPopupAction(i18n.T("已启动：")+h.Name(), a.launchApp(app))
 		} else if h.Path != "" {
-			a.finishPopupAction("已打开："+h.Name(), a.openFile(h.Path))
+			a.finishPopupAction(i18n.T("已打开：")+h.Name(), a.openFile(h.Path))
 		}
 		return
 	}
 
 	if _, err := os.Stat(h.Path); err != nil {
-		a.showErrorOn(a.popupCtx, errors.New("文件已移动或无法访问，请刷新索引"))
+		a.showErrorOn(a.popupCtx, errors.New(i18n.T("文件已移动或无法访问，请刷新索引")))
 		return
 	}
 	a.recordHitUsage(h)
-	a.finishPopupAction("已打开："+h.Name(), a.openFile(h.Path))
+	a.finishPopupAction(i18n.T("已打开：")+h.Name(), a.openFile(h.Path))
 }
 
 func canPreviewOrDragFile(h search.Hit) bool {
@@ -547,7 +548,7 @@ func (a *client) previewHitFromPopup(h search.Hit) {
 		return
 	}
 	if _, err := os.Stat(h.Path); err != nil {
-		a.showErrorOn(a.popupCtx, errors.New("文件不存在或无法预览"))
+		a.showErrorOn(a.popupCtx, errors.New(i18n.T("文件不存在或无法预览")))
 		return
 	}
 	// Quick Look panel on macOS takes key focus briefly when opening; keep
@@ -599,7 +600,7 @@ func toggleSystemDarkMode() error {
 		script := `$p='HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'; $v=(Get-ItemProperty -Path $p -Name AppsUseLightTheme).AppsUseLightTheme; $n=1-$v; Set-ItemProperty -Path $p -Name AppsUseLightTheme -Value $n; Set-ItemProperty -Path $p -Name SystemUsesLightTheme -Value $n`
 		return exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).Run()
 	default:
-		return errors.New("当前系统暂不支持自动切换外观")
+		return errors.New(i18n.T("当前系统暂不支持自动切换外观"))
 	}
 }
 
@@ -610,7 +611,7 @@ func lockOrSleepScreen() error {
 	case "windows":
 		return exec.Command("rundll32.exe", "user32.dll,LockWorkStation").Run()
 	default:
-		return errors.New("当前系统暂不支持锁屏指令")
+		return errors.New(i18n.T("当前系统暂不支持锁屏指令"))
 	}
 }
 
@@ -621,7 +622,7 @@ func emptySystemTrash() error {
 	case "windows":
 		return exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "Clear-RecycleBin -Force -ErrorAction SilentlyContinue").Run()
 	default:
-		return errors.New("当前系统暂不支持清空废纸篓")
+		return errors.New(i18n.T("当前系统暂不支持清空废纸篓"))
 	}
 }
 

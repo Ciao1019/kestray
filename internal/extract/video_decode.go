@@ -20,6 +20,8 @@ import (
 	"github.com/egoist/mygo/plugins/audiocapture"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
+
+	"kestray/internal/i18n"
 )
 
 func nativeFrames(ctx context.Context, path string, at int64, visit frameVisit) error {
@@ -130,7 +132,7 @@ func nativeAudio(ctx context.Context, path string, w *pcmChunks) error {
 	}
 	rate, ch := d.SampleRate(), d.Channels()
 	if rate < 1000 || rate > 384000 || ch < 1 || ch > 8 {
-		return errors.New("不支持此音频的采样率或声道数")
+		return errors.New(i18n.T("不支持此音频的采样率或声道数"))
 	}
 	src := make([]float32, 4096*ch)
 	r := audiocapture.NewResampler(audiocapture.Format{SampleRate: rate, Channels: ch}, audiocapture.PresetSpeech)

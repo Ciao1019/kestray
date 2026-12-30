@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 )
 
 // The empty key is the policy outside explicitly selected directories.
@@ -176,7 +177,7 @@ func (x *Index) SetScopeOptions(ctx context.Context, scope Scope, dependencyName
 // excluded files while keeping filenames searchable.
 func (x *Index) SetScopeConfig(ctx context.Context, scope Scope, dependencyNames bool, filter ContentFilter) error {
 	if _, ok := scope[""]; !ok {
-		return errors.New("缺少默认索引范围")
+		return errors.New(i18n.T("缺少默认索引范围"))
 	}
 	filter = filter.Normalized()
 	if err := x.ensureSettings(ctx); err != nil {
@@ -198,7 +199,7 @@ func (x *Index) SetScopeConfig(ctx context.Context, scope Scope, dependencyNames
 		all := true
 		for path, enabled := range scope {
 			if path != "" && !filepath.IsAbs(path) {
-				return errors.New("文件夹路径无效")
+				return errors.New(i18n.T("文件夹路径无效"))
 			}
 			if _, err := tx.ExecContext(ctx, "INSERT INTO content_scope VALUES(?,?)", scopeKey(path), enabled); err != nil {
 				return err
@@ -260,7 +261,7 @@ func (x *Index) FolderChildren(ctx context.Context, path string) ([]string, int,
 		return nil, 0, err
 	}
 	if !info.IsDir() || extract.Placeholder(info) || x.IgnoreChange(path) {
-		return nil, 0, errors.New("不可用")
+		return nil, 0, errors.New(i18n.T("不可用"))
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {

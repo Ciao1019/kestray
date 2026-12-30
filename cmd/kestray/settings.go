@@ -7,6 +7,8 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/i18n"
 )
 
 const (
@@ -27,20 +29,20 @@ const searchRecognitionLabel = "搜索与识别"
 
 func (a *client) settingsPages() []settingsPage {
 	pages := []settingsPage{
-		{"overview", "概览", iconChartPie},
-		{"disks", "磁盘", iconHardDrive},
+		{"overview", i18n.T("概览"), iconChartPie},
+		{"disks", i18n.T("磁盘"), iconHardDrive},
 	}
 	if a.folders != nil || a.desktop {
-		pages = append(pages, settingsPage{"scope", "索引范围", iconFolderOpen})
+		pages = append(pages, settingsPage{"scope", i18n.T("索引范围"), iconFolderOpen})
 	}
 	shortcutIcon := iconKeyboard
 	if runtime.GOOS == "darwin" {
 		shortcutIcon = iconCommand
 	}
 	pages = append(pages,
-		settingsPage{"ai", searchRecognitionLabel, iconTextSearch},
-		settingsPage{"launcher", "快捷键", shortcutIcon},
-		settingsPage{"maintenance", "维护", iconWrench},
+		settingsPage{"ai", i18n.T(searchRecognitionLabel), iconTextSearch},
+		settingsPage{"launcher", i18n.T("快捷键"), shortcutIcon},
+		settingsPage{"maintenance", i18n.T("维护"), iconWrench},
 	)
 	return pages
 }
@@ -48,19 +50,19 @@ func (a *client) settingsPages() []settingsPage {
 func (a *client) shortStatus() string {
 	switch {
 	case a.loading.Get() != "":
-		return "正在准备语义搜索"
+		return i18n.T("正在准备语义搜索")
 	case a.paused.Get():
-		return "索引已暂停"
+		return i18n.T("索引已暂停")
 	case a.names.Get() != "":
-		return "正在扫描文件"
+		return i18n.T("正在扫描文件")
 	case a.content.Get() != "":
-		return "正在读取文件内容"
+		return i18n.T("正在读取文件内容")
 	case a.vectors.Get() != "":
-		return "正在整理语义搜索"
+		return i18n.T("正在整理语义搜索")
 	case a.mediaStatus.Get() != "":
-		return "正在识别图片和音视频"
+		return i18n.T("正在识别图片和音视频")
 	}
-	return "自动同步中"
+	return i18n.T("自动同步中")
 }
 
 func (a *client) settingsView() {
@@ -84,6 +86,11 @@ func (a *client) settingsBody(c *ui.Context, appearance *ui.Signal[mygo.ThemeSou
 	ui.Shortcut(ui.Cmd, ui.KeyR, a.refresh)
 	ui.Shortcut(ui.Cmd, ui.KeyK, a.showPopup)
 
+	// A new language makes the window's texts anew.
+	ui.DynamicOn(a.language.Get, func(string) { a.settingsContent(c, appearance) })
+}
+
+func (a *client) settingsContent(c *ui.Context, appearance *ui.Signal[mygo.ThemeSource]) {
 	ui.Column().Style(fill).Children(func() {
 		if a.access != nil {
 			a.watchDiskAccess()
@@ -177,6 +184,13 @@ func (a *client) workbenchView(c *ui.Context) {
 	})
 }
 
+func formatToday(now time.Time) string {
+	if i18n.Language() == i18n.English {
+		return now.Format("Monday, January 2")
+	}
+	return now.Format("1月2日") + " 星期" + string([]rune("日一二三四五六")[now.Weekday()])
+}
+
 func (a *client) settingsToolbar(c *ui.Context, pages []settingsPage, side *settingsSidebar) {
 	bar := c.TitleBar()
 	gutter := settingsGutter(c)
@@ -187,7 +201,7 @@ func (a *client) settingsToolbar(c *ui.Context, pages []settingsPage, side *sett
 	var update func()
 	update = func() {
 		now := time.Now()
-		date.Set(now.Format("1月2日") + " 星期" + string([]rune("日一二三四五六")[now.Weekday()]))
+		date.Set(formatToday(now))
 		next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
 		cancel = c.After(next.Sub(now), update)
 	}
@@ -200,8 +214,8 @@ func (a *client) settingsToolbar(c *ui.Context, pages []settingsPage, side *sett
 		s.PaddingRight(func() float32 { return max(20, bar.Get().Right+12) + appearanceWidth + 12 }),
 	).DragWindow().Children(func() {
 		side.toggleButton()
-		a.historyButton(history, -1, "后退")
-		a.historyButton(history, 1, "前进")
+		a.historyButton(history, -1, i18n.T("后退"))
+		a.historyButton(history, 1, i18n.T("前进"))
 		ui.Box().Style(s.Width(func() float32 {
 			start := side.occupied()
 			title := start + max(gutter(), (c.Size().Get().Width-start-contentWidth)/2)
@@ -225,7 +239,7 @@ func (a *client) noticeBanner() {
 	ui.Show(func() bool { return a.notice.Get() != "" }, func() {
 		bannerFrame(a.bannerWidth, func() {
 			ui.Text(a.notice).Style(flex, stDetail, s.Width(0), s.SingleLine(true)).Tooltip(a.notice)
-			closeButton("关闭提示", func() { a.notice.Set("") })
+			closeButton(i18n.T("关闭提示"), func() { a.notice.Set("") })
 		})
 	})
 }

@@ -5,6 +5,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/i18n"
 )
 
 var navControl = s.Of(s.Width(28), s.Height(28), s.Radius(7), s.TextColor(stFaint),
@@ -103,9 +105,9 @@ func (side *settingsSidebar) occupied() float32 {
 func (side *settingsSidebar) toggleButton() {
 	label := func() string {
 		if side.expanded() {
-			return "收起侧栏"
+			return i18n.T("收起侧栏")
 		}
-		return "展开侧栏"
+		return i18n.T("展开侧栏")
 	}
 	ui.ButtonBase().Label(label).Tooltip(label).Expanded(side.expanded).Style(navControl).
 		OnClick(func() {
@@ -152,7 +154,7 @@ func (a *client) sidebar(pages []settingsPage, side *settingsSidebar) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(sidebarInset), s.Top(top), s.Bottom(sidebarInset), s.ZIndex(1),
 		s.Width(side.width.Get), s.Radius(18), s.Background(stSide), s.Overflow(s.Clip),
 		s.PaddingTop(func() float32 { return max(toolbarHeight, bar.Get().Height) - top() }),
-	).Role(ui.RoleNavigation).Label("设置导航").Children(func() {
+	).Role(ui.RoleNavigation).Label(i18n.T("设置导航")).Children(func() {
 		ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
 			ui.Column().Style(s.Padding(0, 12, 14, 12)).Children(func() {
 				a.workspaceMenu(side)
@@ -192,7 +194,7 @@ func (a *client) workspaceMenu(side *settingsSidebar) {
 				ui.Text(modKeySymbol()+" "+key).Style(s.FontSize(12), s.TextColor(stMuted))
 			})
 		}
-		action(iconSearch, func() string { return "打开搜索框" }, "K", a.showPopup)
+		action(iconSearch, func() string { return i18n.T("打开搜索框") }, "K", a.showPopup)
 		action(iconRotateCW, a.refreshLabel, "R", a.refresh).Disabled(a.working)
 	})
 }
@@ -252,10 +254,10 @@ func (a *client) navItem(p settingsPage, side *settingsSidebar) {
 						}
 					}
 					return formatIntComma(n)
-				}).Style(stNumber).Tooltip("已选的常用目录")
+				}).Style(stNumber).Tooltip(i18n.T("已选的常用目录"))
 			case "ai":
 				ui.Text(func() string { return formatIntComma(a.enabledServices()) }).Style(stNumber,
-					s.When(func() bool { return a.enabledServices() > 0 }, s.FontWeight(s.Medium), s.TextColor(stBlue))).Tooltip("已开启的搜索与识别功能数")
+					s.When(func() bool { return a.enabledServices() > 0 }, s.FontWeight(s.Medium), s.TextColor(stBlue))).Tooltip(i18n.T("已开启的搜索与识别功能数"))
 			}
 		})
 	})
@@ -264,7 +266,7 @@ func (a *client) navItem(p settingsPage, side *settingsSidebar) {
 func (a *client) sidebarProgress() {
 	c := ui.Current()
 	ui.Column().Style(s.PaddingTop(26), s.When(func() bool { return c.Size().Get().Height < 500 }, s.PaddingTop(13))).Children(func() {
-		ui.Text("索引进度").Style(s.Padding(0, 10, 8, 8), s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(stFaint))
+		ui.Text(i18n.T("索引进度")).Style(s.Padding(0, 10, 8, 8), s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(stFaint))
 		a.eachStage(func(stage indexStage) {
 			progress := func() stageProgress { return stage.progress(a) }
 			ui.Row().Style(navRow(), s.Gap(10), s.Padding(0, 9, 0, 7)).Role(ui.RoleGroup).Tooltip(func() string { return progress().description() }).Children(func() {
@@ -286,17 +288,17 @@ func (a *client) sidebarProgress() {
 						p.StrokePath(circle.Trim(0, n), 2, tint)
 					}
 				})
-				ui.Text(stage.label).Style(flex, s.FontSize(13), s.TextColor(stInk), s.SingleLine(true))
+				ui.Text(i18n.T(stage.label)).Style(flex, s.FontSize(13), s.TextColor(stInk), s.SingleLine(true))
 				ui.Text(func() string {
 					m := progress()
 					if !m.enabled {
-						return "未开启"
+						return i18n.T("未开启")
 					}
 					if m.total == 0 {
 						return "—"
 					}
 					if m.skipped > 0 && m.processed() == m.total {
-						return fmt.Sprintf("跳过 %s 项", formatIntComma(m.skipped))
+						return fmt.Sprintf(i18n.T("跳过 %s 项"), formatIntComma(m.skipped))
 					}
 					return fmt.Sprintf("%d%%", m.percent())
 				}).Style(stNumber, s.FontSize(12), s.When(func() bool { return progress().useOrange() }, s.TextColor(stWarning), s.FontWeight(s.Medium)))

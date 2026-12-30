@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"kestray/internal/i18n"
 )
 
 const (
@@ -54,7 +56,7 @@ func parsePackageRels(f *zip.File) (map[string]string, error) {
 	for {
 		tok, err := d.Token()
 		if src.N == 0 {
-			return nil, formatError("文档关联表过大")
+			return nil, formatError(i18n.T("文档关联表过大"))
 		}
 		if err == io.EOF {
 			return rels, nil
@@ -157,7 +159,7 @@ func pptx(ctx context.Context, filePath string) ([]Page, error) {
 		text := strings.TrimSpace(b.String())
 		totalBytes += len(text)
 		if totalBytes > maxText {
-			return nil, formatError("演示文稿正文超过 8 MiB，仅索引文件名")
+			return nil, formatError(i18n.T("演示文稿正文超过 8 MiB，仅索引文件名"))
 		}
 		if text != "" {
 			pages = append(pages, Page{Number: s.num, Text: text})
@@ -168,7 +170,7 @@ func pptx(ctx context.Context, filePath string) ([]Page, error) {
 
 func appendDrawingMLText(f *zip.File, out *strings.Builder, budget int) error {
 	if budget < 0 {
-		return formatError("演示文稿正文超过 8 MiB，仅索引文件名")
+		return formatError(i18n.T("演示文稿正文超过 8 MiB，仅索引文件名"))
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -181,7 +183,7 @@ func appendDrawingMLText(f *zip.File, out *strings.Builder, budget int) error {
 	for {
 		tok, err := d.Token()
 		if src.N == 0 || out.Len()-startLen > budget {
-			return formatError("演示文稿正文超过 8 MiB，仅索引文件名")
+			return formatError(i18n.T("演示文稿正文超过 8 MiB，仅索引文件名"))
 		}
 		if err == io.EOF {
 			return nil
@@ -245,7 +247,7 @@ func xlsx(ctx context.Context, filePath string) ([]Page, error) {
 		}
 		totalBytes += len(body)
 		if totalBytes > maxText {
-			return nil, formatError("表格正文超过 8 MiB，仅索引文件名")
+			return nil, formatError(i18n.T("表格正文超过 8 MiB，仅索引文件名"))
 		}
 		if body != "" {
 			pages = append(pages, Page{Number: i + 1, Text: body})
@@ -272,7 +274,7 @@ func parseXLSXSharedStrings(f *zip.File) ([]string, error) {
 	for {
 		tok, err := d.Token()
 		if src.N == 0 || totalChars > maxSharedChars {
-			return nil, formatError("表格共享字符串表过大")
+			return nil, formatError(i18n.T("表格共享字符串表过大"))
 		}
 		if err == io.EOF {
 			return out, nil
@@ -403,7 +405,7 @@ func resolveXLSXSheets(files map[string]*zip.File) []xlsxSheet {
 
 func extractXLSXSheet(f *zip.File, title string, shared []string, budget int) (string, error) {
 	if budget < 0 {
-		return "", formatError("表格正文超过 8 MiB，仅索引文件名")
+		return "", formatError(i18n.T("表格正文超过 8 MiB，仅索引文件名"))
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -438,7 +440,7 @@ func extractXLSXSheet(f *zip.File, title string, shared []string, budget int) (s
 	for {
 		tok, err := d.Token()
 		if src.N == 0 || out.Len() > budget {
-			return "", formatError("表格正文超过 8 MiB，仅索引文件名")
+			return "", formatError(i18n.T("表格正文超过 8 MiB，仅索引文件名"))
 		}
 		if err == io.EOF {
 			if !hasCells {
@@ -541,7 +543,7 @@ func epub(ctx context.Context, filePath string) ([]Page, error) {
 		}
 		totalBytes += len(text)
 		if totalBytes > maxText {
-			return nil, formatError("电子书正文超过 8 MiB，仅索引文件名")
+			return nil, formatError(i18n.T("电子书正文超过 8 MiB，仅索引文件名"))
 		}
 		if text != "" {
 			chapterNum++
@@ -679,7 +681,7 @@ func isEPUBTextItem(href, mediaType string) bool {
 
 func extractXHTMLText(f *zip.File, budget int) (string, error) {
 	if budget < 0 {
-		return "", formatError("电子书正文超过 8 MiB，仅索引文件名")
+		return "", formatError(i18n.T("电子书正文超过 8 MiB，仅索引文件名"))
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -697,7 +699,7 @@ func extractXHTMLText(f *zip.File, budget int) (string, error) {
 	for {
 		tok, err := d.Token()
 		if src.N == 0 || out.Len() > budget {
-			return "", formatError("电子书正文超过 8 MiB，仅索引文件名")
+			return "", formatError(i18n.T("电子书正文超过 8 MiB，仅索引文件名"))
 		}
 		if err == io.EOF {
 			return strings.TrimSpace(out.String()), nil

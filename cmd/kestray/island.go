@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"kestray/internal/embedding"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -115,8 +116,8 @@ func (a *client) islandStateFrom(dropOver bool, loading string, dl int64, names,
 	if dropOver {
 		return islandSnapshot{
 			kind:     islandDrop,
-			label:    "松手以图搜图",
-			detail:   "支持图片以图搜图，或拖入文件检索",
+			label:    i18n.T("松手以图搜图"),
+			detail:   i18n.T("支持图片以图搜图，或拖入文件检索"),
 			progress: -1,
 			accent:   qaMarkText,
 		}
@@ -126,14 +127,14 @@ func (a *client) islandStateFrom(dropOver bool, loading string, dl int64, names,
 			p := min(float32(1), max(float32(0), float32(dl)/float32(max(int64(1), embedding.ModelBytes()))))
 			return islandSnapshot{
 				kind:     islandModel,
-				label:    fmt.Sprintf("下载 %d%%", int(p*100)),
+				label:    fmt.Sprintf(i18n.T("下载 %d%%"), int(p*100)),
 				progress: p,
 				accent:   islandPurple,
 			}
 		}
 		return islandSnapshot{
 			kind:     islandModel,
-			label:    "准备模型",
+			label:    i18n.T("准备模型"),
 			progress: -1,
 			accent:   islandPurple,
 		}
@@ -141,30 +142,31 @@ func (a *client) islandStateFrom(dropOver bool, loading string, dl int64, names,
 	if names != "" || content != "" || vectors != "" || media != "" {
 		switch {
 		case names != "":
-			return islandSnapshot{kind: islandWorking, label: "扫描中", progress: -1, accent: islandBlue}
+			return islandSnapshot{kind: islandWorking, label: i18n.T("扫描中"), progress: -1, accent: islandBlue}
 		case content != "":
 			p := stageProgress{done: totals.Read, total: totals.Texts, enabled: true}
-			return islandSnapshot{kind: islandWorking, label: fmt.Sprintf("正文 %d%%", p.percent()), progress: p.fraction(), accent: islandBlue}
+			return islandSnapshot{kind: islandWorking, label: fmt.Sprintf(i18n.T("正文 %d%%"), p.percent()), progress: p.fraction(), accent: islandBlue}
 		case vectors != "":
 			p := stageProgress{done: totals.Encoded, total: totals.Eligible, skipped: totals.SkippedVectors, enabled: semanticOn}
-			return islandSnapshot{kind: islandWorking, label: fmt.Sprintf("语义 %d%%", p.percent()), progress: p.fraction(), accent: islandPurple}
+			return islandSnapshot{kind: islandWorking, label: fmt.Sprintf(i18n.T("语义 %d%%"), p.percent()), progress: p.fraction(), accent: islandPurple}
 		case media != "":
 			total := totals.Audio + totals.Videos
 			done := max(0, (totals.Audio-totals.PendingSpeech)+(totals.Videos-totals.PendingScreen))
 			if total > 0 && (speechOn || ocrOn) {
 				frac := min(float32(1), max(float32(0), float32(done)/float32(total)))
-				return islandSnapshot{kind: islandWorking, label: fmt.Sprintf("识别 %d%%", int(frac*100)), progress: frac, accent: islandOrange}
+				return islandSnapshot{kind: islandWorking, label: fmt.Sprintf(i18n.T("识别 %d%%"), int(frac*100)), progress: frac, accent: islandOrange}
 			}
-			return islandSnapshot{kind: islandWorking, label: "识别中", progress: -1, accent: islandOrange}
+			return islandSnapshot{kind: islandWorking, label: i18n.T("识别中"), progress: -1, accent: islandOrange}
 		}
 	}
 	if paused {
-		return islandSnapshot{kind: islandPaused, label: "已暂停", progress: -1, accent: islandAmber}
+		return islandSnapshot{kind: islandPaused, label: i18n.T("已暂停"), progress: -1, accent: islandAmber}
 	}
 	return islandSnapshot{kind: islandIdle, progress: -1, accent: qaRanDot}
 }
 
 func (a *client) islandState() islandSnapshot {
+	a.language.Get() // the labels follow it
 	return a.islandStateFrom(
 		a.islandDropOver.Get(),
 		a.loading.Get(),
@@ -342,7 +344,7 @@ func (a *client) initIslandWindow() {
 	a.islandNotch.Set(geo)
 	bounds := islandStageBounds(geo)
 	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:         "Kestray 灵动岛",
+		Title:         i18n.T("Kestray 灵动岛"),
 		Panel:         true,
 		Hidden:        true,
 		Frameless:     true,
@@ -656,7 +658,7 @@ func (a *client) islandStage(c *ui.Context) {
 
 		// Interactive container matching the current NotchShape inner bounds.
 		ui.Box().
-			Label("Kestray 灵动岛").
+			Label(i18n.T("Kestray 灵动岛")).
 			Style(
 				s.Direction(s.Vertical),
 				s.Align(s.Stretch),
@@ -715,7 +717,7 @@ func (a *client) islandStage(c *ui.Context) {
 				// Collapsed / Drop mode capsule content.
 				ui.Show(func() bool { return !searchOpen() }, func() {
 					ui.ButtonBase().
-						Label("Kestray 灵动岛开关").
+						Label(i18n.T("Kestray 灵动岛开关")).
 						Style(
 							s.Direction(s.Vertical),
 							s.Align(s.Stretch),
@@ -808,7 +810,7 @@ func (a *client) islandStage(c *ui.Context) {
 									}, func() {
 										ui.Icon(iconSearch).Style(s.FontSize(12), s.TextColor(qaSubtle), s.NoShrink(true))
 										ui.Show(func() bool { return a.islandHover.Get() && !isDrop() }, func() {
-											ui.Text("展开").Style(
+											ui.Text(i18n.T("展开")).Style(
 												s.FontSize(10.5),
 												s.TextColor(qaSubtle),
 												s.NoWrap(true),

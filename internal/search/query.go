@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"kestray/internal/embedding"
+	"kestray/internal/i18n"
 )
 
 type Hit struct {
@@ -35,48 +36,48 @@ func (h Hit) Name() string {
 func (h Hit) Location() string {
 	switch h.Kind {
 	case App:
-		return "应用程序"
+		return i18n.T("应用程序")
 	case Calc:
-		return "计算器"
+		return i18n.T("计算器")
 	case Command:
-		return "快捷指令"
+		return i18n.T("快捷指令")
 	case Directory:
-		return "文件夹"
+		return i18n.T("文件夹")
 	}
 	if h.Page > 0 {
 		switch strings.ToLower(filepath.Ext(h.Path)) {
 		case ".xlsx":
-			return fmt.Sprintf("第 %d 张表", h.Page)
+			return fmt.Sprintf(i18n.T("第 %d 张表"), h.Page)
 		case ".epub":
-			return fmt.Sprintf("第 %d 章", h.Page)
+			return fmt.Sprintf(i18n.T("第 %d 章"), h.Page)
 		default:
-			return fmt.Sprintf("第 %d 页", h.Page)
+			return fmt.Sprintf(i18n.T("第 %d 页"), h.Page)
 		}
 	}
 	if h.timed() {
 		span := fmt.Sprintf("%02d:%02d – %02d:%02d", h.Start/60000, h.Start/1000%60, h.End/60000, h.End/1000%60)
 		switch h.Source {
 		case "frame":
-			return "视频画面 · " + span
+			return i18n.T("视频画面 · ") + span
 		case "frame_ocr":
-			return "画面文字 · " + span
+			return i18n.T("画面文字 · ") + span
 		case "transcript":
-			return "语音文字 · " + span
+			return i18n.T("语音文字 · ") + span
 		case "subtitle":
-			return "视频字幕 · " + span
+			return i18n.T("视频字幕 · ") + span
 		default:
 			return span
 		}
 	}
 	switch h.Source {
 	case "visual":
-		return "图片画面"
+		return i18n.T("图片画面")
 	case "ocr":
-		return "图片文字"
+		return i18n.T("图片文字")
 	case "text":
-		return "文档正文"
+		return i18n.T("文档正文")
 	default:
-		return "文件名"
+		return i18n.T("文件名")
 	}
 }
 
