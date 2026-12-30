@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 )
 
 const (
@@ -70,11 +71,11 @@ func Open(ctx context.Context, resources, models string) (*Engine, error) {
 	}
 	cli := findCLI(resources)
 	if !regular(cli) {
-		return nil, errors.New("找不到本地 whisper-cli，请设置 KESTRAY_WHISPER_CLI 绝对路径")
+		return nil, errors.New(i18n.T("找不到本地 whisper-cli，请设置 KESTRAY_WHISPER_CLI 绝对路径"))
 	}
 	if runtime.GOOS != "windows" {
 		if info, err := os.Stat(cli); err != nil || info.Mode().Perm()&0111 == 0 {
-			return nil, errors.New("本地 whisper-cli 缺少执行权限")
+			return nil, errors.New(i18n.T("本地 whisper-cli 缺少执行权限"))
 		}
 	}
 	parent := resources
@@ -92,7 +93,7 @@ func Open(ctx context.Context, resources, models string) (*Engine, error) {
 		}
 	}
 	if !regular(model) {
-		return nil, errors.New("找不到本地语音模型，请设置 KESTRAY_WHISPER_MODEL 绝对路径")
+		return nil, errors.New(i18n.T("找不到本地语音模型，请设置 KESTRAY_WHISPER_MODEL 绝对路径"))
 	}
 	language := strings.ToLower(strings.TrimSpace(os.Getenv("KESTRAY_WHISPER_LANGUAGE")))
 	if language == "" {
@@ -220,11 +221,11 @@ func (e *Engine) recognize(ctx context.Context, wav []byte) ([]byte, error) {
 				e.cpuOnly = true
 				continue
 			}
-			return nil, fmt.Errorf("本地语音转写失败 %w", err)
+			return nil, fmt.Errorf(i18n.T("本地语音转写失败 %w"), err)
 		}
 		// The CLI may exit successfully after skipping an unreadable input.
 		if bytes.Contains(diagnostics.Bytes(), []byte("error:")) {
-			return nil, errors.New("本地语音转写失败，请检查模型、语言和运行库")
+			return nil, errors.New(i18n.T("本地语音转写失败，请检查模型、语言和运行库"))
 		}
 		return out, nil
 	}
@@ -252,7 +253,7 @@ func segments(ctx context.Context, data []byte, first, last int64, visit func(in
 		}
 		m := timestamp.FindStringSubmatch(line)
 		if m == nil {
-			return errors.New("无法解析本地语音转写时间戳")
+			return errors.New(i18n.T("无法解析本地语音转写时间戳"))
 		}
 		start, end := first+millis(m[1:5]), min(last, first+millis(m[5:9]))
 		text := strings.TrimSpace(m[9])

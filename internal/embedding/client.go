@@ -11,6 +11,8 @@ import (
 	"math"
 	"net/http"
 	"time"
+
+	"kestray/internal/i18n"
 )
 
 const Dimensions = 768
@@ -101,7 +103,7 @@ func (c *Client) embedBatch(ctx context.Context, input any, count int) ([]Vector
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("本地 llama.cpp 返回 %s", response.Status)
+		return nil, fmt.Errorf(i18n.T("本地 llama.cpp 返回 %s"), response.Status)
 	}
 	var decoded struct {
 		Data []struct {
@@ -114,16 +116,16 @@ func (c *Client) embedBatch(ctx context.Context, input any, count int) ([]Vector
 		return nil, err
 	}
 	if len(decoded.Data) != count {
-		return nil, errors.New("需要一组 768 维向量，请检查 EmbeddingGemma 2 配置")
+		return nil, errors.New(i18n.T("需要一组 768 维向量，请检查 EmbeddingGemma 2 配置"))
 	}
 	out := make([]Vector, count)
 	seen := make([]bool, count)
 	for _, item := range decoded.Data {
 		if item.Index < 0 || item.Index >= count || seen[item.Index] {
-			return nil, errors.New("模型返回向量索引无效")
+			return nil, errors.New(i18n.T("模型返回向量索引无效"))
 		}
 		if len(item.Embedding) != Dimensions {
-			return nil, errors.New("需要一组 768 维向量，请检查 EmbeddingGemma 2 配置")
+			return nil, errors.New(i18n.T("需要一组 768 维向量，请检查 EmbeddingGemma 2 配置"))
 		}
 		var v Vector
 		copy(v[:], item.Embedding)
@@ -132,7 +134,7 @@ func (c *Client) embedBatch(ctx context.Context, input any, count int) ([]Vector
 			norm += float64(x) * float64(x)
 		}
 		if norm == 0 || math.IsInf(norm, 0) || math.IsNaN(norm) {
-			return nil, errors.New("模型返回无效向量")
+			return nil, errors.New(i18n.T("模型返回无效向量"))
 		}
 		scale := math.Sqrt(norm)
 		for i := range v {

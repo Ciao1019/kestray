@@ -12,6 +12,7 @@ import (
 
 	"kestray/internal/embedding"
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -101,9 +102,9 @@ func (a *client) selectSection(id string) {
 
 func (a *client) refreshLabel() string {
 	if a.paused.Get() {
-		return "继续索引"
+		return i18n.T("继续索引")
 	}
-	return "刷新索引"
+	return i18n.T("刷新索引")
 }
 
 func ratio(done, total int) float64 {
@@ -139,30 +140,30 @@ func (a *client) fraction() float64 {
 
 func (a *client) status() string {
 	if a.paused.Get() {
-		return "索引已暂停"
+		return i18n.T("索引已暂停")
 	}
 	if msg := a.names.Get(); msg != "" {
 		return msg
 	}
 	t := a.totals.Get()
 	if a.content.Get() != "" && t.Read < t.Texts {
-		return counted("正文与 OCR", t.Read, t.Texts)
+		return counted(i18n.T("正文与 OCR"), t.Read, t.Texts)
 	}
 	if a.vectors.Get() != "" && t.Eligible > 0 {
 		if n := t.Refining - t.SkippedRefining; n > 0 {
-			return fmt.Sprintf("语义可搜 %d / %d · 还需补全 %d 个文件", t.Encoded, t.Eligible, n)
+			return fmt.Sprintf(i18n.T("语义可搜 %d / %d · 还需补全 %d 个文件"), t.Encoded, t.Eligible, n)
 		}
-		return counted("语义索引", t.Encoded+t.SkippedVectors, t.Eligible)
+		return counted(i18n.T("语义索引"), t.Encoded+t.SkippedVectors, t.Eligible)
 	}
 	if msg := a.mediaStatus.Get(); msg != "" {
 		return msg
 	}
-	msg := "索引就绪 · 实时监听中"
+	msg := i18n.T("索引就绪 · 实时监听中")
 	if n := a.denied.Get(); n > 0 {
-		msg += fmt.Sprintf(" · %d 项无权限", n)
+		msg += fmt.Sprintf(i18n.T(" · %d 项无权限"), n)
 	}
 	if n := a.failed.Get(); n > 0 {
-		msg += fmt.Sprintf(" · %d 项未完成", n)
+		msg += fmt.Sprintf(i18n.T(" · %d 项未完成"), n)
 	}
 	return msg
 }

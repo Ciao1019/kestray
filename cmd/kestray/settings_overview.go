@@ -8,6 +8,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/i18n"
 )
 
 // The rings, chart and rows all use the same live counters. Keep a disabled
@@ -35,17 +37,17 @@ func (p stageProgress) useOrange() bool {
 
 func (p stageProgress) counts() string {
 	if !p.enabled {
-		return "未开启"
+		return i18n.T("未开启")
 	}
 	if p.total == 0 {
-		return "暂无文件"
+		return i18n.T("暂无文件")
 	}
 	return fmt.Sprintf("%s / %s", formatIntComma(p.processed()), formatIntComma(p.total))
 }
 
 func (p stageProgress) description() string {
 	if p.enabled && p.skipped > 0 {
-		return fmt.Sprintf("%s · 跳过 %s 项", p.counts(), formatIntComma(p.skipped))
+		return fmt.Sprintf(i18n.T("%s · 跳过 %s 项"), p.counts(), formatIntComma(p.skipped))
 	}
 	return p.counts()
 }
@@ -189,7 +191,7 @@ func (a *client) ovChartCard(c *ui.Context) {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12), s.Wrap(true)).Children(func() {
 				ui.Column().Style(flex, s.MinWidth(180), s.Gap(4)).Children(func() {
 					ui.Row().Style(line, s.Gap(8), s.Wrap(true)).Children(func() {
-						ui.Text("索引构成与进度").Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(stHeading), s.NoWrap(true))
+						ui.Text(i18n.T("索引构成与进度")).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(stHeading), s.NoWrap(true))
 						ui.Row().Style(
 							s.Align(s.Center), s.Gap(6), s.Height(22), s.Padding(0, 9), s.Radius(11),
 							s.Background(stFill), s.NoShrink(true),
@@ -209,29 +211,29 @@ func (a *client) ovChartCard(c *ui.Context) {
 					})
 					ui.Text(func() string {
 						t := a.totals.Get()
-						head := fmt.Sprintf("可搜索条目 %s", formatIntComma(t.Entries))
+						head := fmt.Sprintf(i18n.T("可搜索条目 %s"), formatIntComma(t.Entries))
 						if m := a.loading.Get(); m != "" {
 							return head + " · " + m
 						}
 						if m := a.names.Get(); m != "" {
 							return head + " · " + m
 						}
-						return fmt.Sprintf("%s · 已处理 %s 项正文", head, formatIntComma(t.Read))
+						return fmt.Sprintf(i18n.T("%s · 已处理 %s 项正文"), head, formatIntComma(t.Read))
 					}).Style(s.FontSize(12.5), s.FontFeatures(`"tnum"`), s.TextColor(stMuted), s.SingleLine(true)).TooltipTruncated()
 				})
 				ui.Row().Style(line, s.Gap(8), s.NoShrink(true)).Children(func() {
-					ui.Button("重新扫描").Style(ovPillBtnSm).Disabled(a.working).OnClick(a.refresh)
+					ui.Button(i18n.T("重新扫描")).Style(ovPillBtnSm).Disabled(a.working).OnClick(a.refresh)
 				})
 			})
 
 			ui.Show(func() bool {
 				return (a.working() || a.loading.Get() != "") && (a.fraction() >= 0 || !c.Preferences().ReduceMotion)
 			}, func() {
-				progressBar(a.fraction, "本机索引总体进度")
+				progressBar(a.fraction, i18n.T("本机索引总体进度"))
 			})
 			ui.Show(func() bool { return a.failed.Get() > 0 || a.denied.Get() > 0 }, func() {
 				ui.Text(func() string {
-					return fmt.Sprintf("%d 项无访问权限，%d 次处理失败", a.denied.Get(), a.failed.Get())
+					return fmt.Sprintf(i18n.T("%d 项无访问权限，%d 次处理失败"), a.denied.Get(), a.failed.Get())
 				}).Style(stDetail, s.TextColor(stWarning))
 			})
 
@@ -259,7 +261,7 @@ func (a *client) ovChartCard(c *ui.Context) {
 									} else if hovered.Peek() == idx {
 										hovered.Set(-1)
 									}
-								}).Tooltip(func() string { return stage.label + " · " + progress().description() }).Children(func() {
+								}).Tooltip(func() string { return i18n.T(stage.label) + " · " + progress().description() }).Children(func() {
 									settingIcon(stage.icon, 14)
 									ui.Column().Style(flex, s.Width(0), s.Gap(1)).Children(func() {
 										ui.Row().Style(s.Align(s.Center), s.Gap(5)).Children(func() {
@@ -270,12 +272,12 @@ func (a *client) ovChartCard(c *ui.Context) {
 													}
 													return stFaint
 												}))
-											ui.Text(stage.short).Style(s.FontSize(12), s.TextColor(stMuted), s.NoWrap(true))
+											ui.Text(i18n.T(stage.short)).Style(s.FontSize(12), s.TextColor(stMuted), s.NoWrap(true))
 										})
 										ui.Text(func() string {
 											p := progress()
 											if !p.enabled {
-												return "未开启"
+												return i18n.T("未开启")
 											}
 											return fmt.Sprintf("%d%%", p.percent())
 										}).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.FontFeatures(`"tnum"`), s.TextColor(stHeading), s.NoWrap(true))
@@ -297,16 +299,16 @@ func (a *client) ovChartCard(c *ui.Context) {
 			settingIcon(iconDatabase, 14)
 			ui.Text(func() string {
 				if a.paused.Get() {
-					return "索引已暂停 · 点击上方继续索引以恢复自动同步"
+					return i18n.T("索引已暂停 · 点击上方继续索引以恢复自动同步")
 				}
-				return fmt.Sprintf("索引库共收录 %s 条记录 · 定期压缩可释放多余空间", formatIntComma(a.totals.Get().Entries))
+				return fmt.Sprintf(i18n.T("索引库共收录 %s 条记录 · 定期压缩可释放多余空间"), formatIntComma(a.totals.Get().Entries))
 			}).Style(flex, s.MinWidth(200), s.FontSize(12.5), s.FontFeatures(`"tnum"`), s.TextColor(stMuted), s.SingleLine(true)).TooltipTruncated()
 			if a.index != nil {
 				ui.Button(func() string {
 					if a.compacting.Get() {
-						return "正在压缩…"
+						return i18n.T("正在压缩…")
 					}
-					return "压缩优化"
+					return i18n.T("压缩优化")
 				}).Style(ovPillBtnSm).Disabled(func() bool { return a.working() || a.compacting.Get() }).OnClick(a.compactIndex)
 			}
 		})
@@ -353,7 +355,7 @@ func ovPaintDot(img *image.NRGBA, x0, y0, x1, y1 int, r, g, b, a uint8) {
 }
 
 func (a *client) ovPixelBar(hovered *ui.Signal[int], compact func() bool) {
-	box := ui.Box().Style(s.Width(s.Fill), s.Height(56), s.When(compact, s.Height(40))).Role(ui.RoleImage).Label("索引构成点阵进度图")
+	box := ui.Box().Style(s.Width(s.Fill), s.Height(56), s.When(compact, s.Height(40))).Role(ui.RoleImage).Label(i18n.T("索引构成点阵进度图"))
 	var snap []ovStageSnap
 	var hoveredSnap = -1
 	type segRegion struct {
@@ -558,12 +560,12 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 	wide := func() bool { return c.Size().Get().Width >= 700 }
 	narrow := func() bool { return c.Size().Get().Width < 600 }
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-		sectionHeading("内容处理", a.stageCount, func() {
+		sectionHeading(i18n.T("内容处理"), a.stageCount, func() {
 			ui.Show(a.working, func() {
-				ui.Button("暂停索引").Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.pause)
+				ui.Button(i18n.T("暂停索引")).Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.pause)
 			}, func() {
 				ui.Show(a.paused.Get, func() {
-					ui.Button("继续索引").Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.refresh)
+					ui.Button(i18n.T("继续索引")).Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.refresh)
 				})
 			})
 		})
@@ -573,10 +575,10 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 					s.Width(s.Fill), s.Align(s.Center), s.Gap(14), s.Padding(9, 16),
 					s.BorderWidth(0, 0, 1, 0), s.BorderColor(stHair),
 				).Children(func() {
-					ui.Text("处理管道").Style(flex, s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
-					ui.Text("完成进度").Style(s.Width(96), s.NoShrink(true), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
-					ui.Text("已处理").Style(s.Width(156), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
-					ui.Text("占比").Style(s.Width(68), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
+					ui.Text(i18n.T("处理管道")).Style(flex, s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
+					ui.Text(i18n.T("完成进度")).Style(s.Width(96), s.NoShrink(true), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
+					ui.Text(i18n.T("已处理")).Style(s.Width(156), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
+					ui.Text(i18n.T("占比")).Style(s.Width(68), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stFaint))
 				})
 			})
 			a.eachStage(func(stage indexStage) {
@@ -587,19 +589,19 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 				}
 				detail := func() string {
 					if p := progress(); p.enabled && p.skipped > 0 {
-						return fmt.Sprintf("已完成 %s 项，跳过 %s 项，刷新可重试", formatIntComma(p.done), formatIntComma(p.skipped))
+						return fmt.Sprintf(i18n.T("已完成 %s 项，跳过 %s 项，刷新可重试"), formatIntComma(p.done), formatIntComma(p.skipped))
 					}
 					if stage.icon == iconBrainCircuit && a.server.Get() != nil {
-						return "已开启 · 可按意思搜索文档、图片和录音"
+						return i18n.T("已开启 · 可按意思搜索文档、图片和录音")
 					}
-					return stage.hint
+					return i18n.T(stage.hint)
 				}
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(14), s.Padding(10, 16), s.MinHeight(50)).Tooltip(detail).Children(func() {
 					itemIcon(stage.icon)
 					ui.Row().Style(flex, s.Width(0), line, s.Gap(8), s.Wrap(true)).Children(func() {
-						ui.Text(stage.label).Style(stTitle, s.SingleLine(true)).TooltipTruncated()
+						ui.Text(i18n.T(stage.label)).Style(stTitle, s.SingleLine(true)).TooltipTruncated()
 						ui.Show(func() bool { return !progress().enabled }, func() {
-							ovPill("未开启", stFill, stSub)
+							ovPill(i18n.T("未开启"), stFill, stSub)
 						})
 						ui.Show(func() bool { return progress().enabled && progress().skipped > 0 }, func() {
 							ui.Row().Style(
@@ -607,7 +609,7 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 								s.Background(ovOrangeSoft), s.NoShrink(true),
 							).Children(func() {
 								ui.Text(func() string {
-									return fmt.Sprintf("跳过 %s 项", formatIntComma(progress().skipped))
+									return fmt.Sprintf(i18n.T("跳过 %s 项"), formatIntComma(progress().skipped))
 								}).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(stWarning), s.NoWrap(true))
 							})
 						})
@@ -628,14 +630,14 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 						})
 						ui.Button(func() string {
 							if stage.icon == iconBrainCircuit && a.loading.Get() != "" {
-								return "查看进度"
+								return i18n.T("查看进度")
 							}
-							return "去开启"
+							return i18n.T("去开启")
 						}).Style(ovPillBtnSm, s.MinWidth(68)).OnClick(func() { a.selectSection("ai") })
 					}, func() {
 						ui.Text(func() string {
 							if a.names.Get() != "" {
-								return fmt.Sprintf("已处理 %s 项", formatIntComma(progress().processed()))
+								return fmt.Sprintf(i18n.T("已处理 %s 项"), formatIntComma(progress().processed()))
 							}
 							return progress().counts()
 						}).Style(stNumber, s.When(wide, s.Width(156), s.NoShrink(true)), s.SingleLine(true), s.TextAlign(s.End)).TooltipTruncated()
@@ -656,14 +658,14 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 				t := a.totals.Get()
 				if n := t.Refining - t.SkippedRefining; n > 0 && a.server.Get() != nil {
 					if t.Audio+t.Videos > 0 {
-						return fmt.Sprintf("还有 %d 个文件正在后台整理，完成后即可按意思搜索。", n)
+						return fmt.Sprintf(i18n.T("还有 %d 个文件正在后台整理，完成后即可按意思搜索。"), n)
 					}
-					return fmt.Sprintf("已有 %d 个长文档可先搜索部分内容，其余部分正在后台继续整理。", n)
+					return fmt.Sprintf(i18n.T("已有 %d 个长文档可先搜索部分内容，其余部分正在后台继续整理。"), n)
 				}
 				if t.SkippedRefining > 0 && a.server.Get() != nil {
-					return fmt.Sprintf("%d 个文件仅部分内容可按意思搜索，刷新索引可重试。", t.SkippedRefining)
+					return fmt.Sprintf(i18n.T("%d 个文件仅部分内容可按意思搜索，刷新索引可重试。"), t.SkippedRefining)
 				}
-				return "正在后台检查文件夹变化，已收录的文件随时可以搜。"
+				return i18n.T("正在后台检查文件夹变化，已收录的文件随时可以搜。")
 			}).Style(s.PaddingLeft(2))
 		})
 	})
@@ -673,21 +675,21 @@ func (a *client) ovDisksCard() {
 	var adjust func()
 	if a.folders != nil {
 		adjust = func() {
-			ui.ButtonBase().Label("调整范围").Style(stLink, s.Gap(3)).
+			ui.ButtonBase().Label(i18n.T("调整范围")).Style(stLink, s.Gap(3)).
 				OnClick(func() { a.selectSection("scope") }).
 				Children(func() {
-					ui.Text("调整范围")
+					ui.Text(i18n.T("调整范围"))
 					ui.Icon(iconChevronRight).Style(s.FontSize(14))
 				})
 		}
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-		sectionHeading("磁盘", func() int { return len(a.drives.Get()) }, adjust)
+		sectionHeading(i18n.T("磁盘"), func() int { return len(a.drives.Get()) }, adjust)
 		ovCard(func() {
 			ui.Dynamic(func() {
 				drives := a.drives.Get()
 				if len(drives) == 0 {
-					footnote("尚未发现可用磁盘").Style(s.Padding(16, 18))
+					footnote(i18n.T("尚未发现可用磁盘")).Style(s.Padding(16, 18))
 					return
 				}
 				maxFiles := 1
@@ -702,7 +704,7 @@ func (a *client) ovDisksCard() {
 					}
 					title, path, icon := filepath.Base(d.Path), d.Path, iconHardDrive
 					if d.Path == "/" {
-						title, path, icon = "启动磁盘", "系统所在的磁盘", iconLaptopMinimal
+						title, path, icon = i18n.T("启动磁盘"), i18n.T("系统所在的磁盘"), iconLaptopMinimal
 					} else if title == string(filepath.Separator) {
 						title = d.Path
 					}
@@ -723,7 +725,7 @@ func (a *client) ovDisksCard() {
 							ui.Text(title).Style(stTitle, s.SingleLine(true))
 							ui.Text(middleTruncatePath(path, 52)).Style(s.FontSize(12), s.TextColor(stMuted), s.SingleLine(true))
 						})
-						ui.Text(fmt.Sprintf("%s 项", formatIntComma(d.Files))).Style(stNumber, s.FontWeight(s.Medium), s.TextColor(stHeading))
+						ui.Text(fmt.Sprintf(i18n.T("%s 项"), formatIntComma(d.Files))).Style(stNumber, s.FontWeight(s.Medium), s.TextColor(stHeading))
 					})
 				}
 			})
@@ -738,20 +740,20 @@ func (a *client) ovPermissionCard() {
 				itemIcon(iconShieldCheck)
 				ui.Column().Style(flex, s.Width(0), s.Gap(2)).Children(func() {
 					ui.Row().Style(line, s.Gap(8)).Children(func() {
-						ui.Text("完全磁盘访问权限").Style(stTitle)
-						ovPill("已开启", ovGreenSoft, ovGreenText)
+						ui.Text(i18n.T("完全磁盘访问权限")).Style(stTitle)
+						ovPill(i18n.T("已开启"), ovGreenSoft, ovGreenText)
 					})
-					ui.Text("已开启完全磁盘访问权限，系统文件和缓存目录会自动跳过。").Style(stDetail)
+					ui.Text(i18n.T("已开启完全磁盘访问权限，系统文件和缓存目录会自动跳过。")).Style(stDetail)
 				})
 			})
 		}, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(14), s.Padding(14, 16), s.Wrap(true)).Children(func() {
 				itemIcon(iconShield)
 				ui.Column().Style(flex, s.MinWidth(200), s.Gap(2)).Children(func() {
-					ui.Text("完全磁盘访问权限").Style(stTitle)
-					ui.Text("开启后可以搜索桌面、文稿、下载等系统保护文件夹里的文件。").Style(stDetail)
+					ui.Text(i18n.T("完全磁盘访问权限")).Style(stTitle)
+					ui.Text(i18n.T("开启后可以搜索桌面、文稿、下载等系统保护文件夹里的文件。")).Style(stDetail)
 				})
-				ui.Button("打开隐私设置").Style(ovPillBtnSm).OnClick(a.requestDiskAccess)
+				ui.Button(i18n.T("打开隐私设置")).Style(ovPillBtnSm).OnClick(a.requestDiskAccess)
 			})
 		})
 	})
@@ -759,22 +761,22 @@ func (a *client) ovPermissionCard() {
 
 func (a *client) ovMaintenanceCard() {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-		sectionHeading("维护", nil, nil)
+		sectionHeading(i18n.T("维护"), nil, nil)
 		ovCard(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(14), s.Padding(14, 16)).Children(func() {
 				itemIcon(iconRotateCW)
 				ui.Column().Style(flex, s.Width(0), s.Gap(2)).Children(func() {
-					ui.Text("刷新索引").Style(stTitle)
-					ui.Text("重新扫描一遍文件夹，补齐可能漏掉的新文件（" + modKeySymbol() + " R）").Style(stDetail)
+					ui.Text(i18n.T("刷新索引")).Style(stTitle)
+					ui.Text(fmt.Sprintf(i18n.T("重新扫描一遍文件夹，补齐可能漏掉的新文件（%s R）"), modKeySymbol())).Style(stDetail)
 				})
-				ui.Button("立即刷新").Style(ovPillBtnSm).Disabled(a.working).OnClick(a.refresh)
+				ui.Button(i18n.T("立即刷新")).Style(ovPillBtnSm).Disabled(a.working).OnClick(a.refresh)
 			})
 		})
 	})
 }
 
 func (a *client) disksPage() {
-	pageHeader("在线磁盘", "插上移动硬盘会自动加入搜索，拔掉后会自动隐藏。")
+	pageHeader(i18n.T("在线磁盘"), i18n.T("插上移动硬盘会自动加入搜索，拔掉后会自动隐藏。"))
 	a.volumeList()
 }
 
@@ -782,25 +784,25 @@ func (a *client) volumeList() {
 	var adjust func()
 	if a.folders != nil {
 		adjust = func() {
-			ui.Button("调整范围").Style(stLink).OnClick(func() { a.selectSection("scope") })
+			ui.Button(i18n.T("调整范围")).Style(stLink).OnClick(func() { a.selectSection("scope") })
 		}
 	}
-	section("磁盘", func() int { return len(a.drives.Get()) }, adjust, func() {
+	section(i18n.T("磁盘"), func() int { return len(a.drives.Get()) }, adjust, func() {
 		ui.Dynamic(func() {
 			drives := a.drives.Get()
 			if len(drives) == 0 {
-				footnote("尚未发现可用磁盘").Style(s.Padding(16, 0))
+				footnote(i18n.T("尚未发现可用磁盘")).Style(s.Padding(16, 0))
 				return
 			}
 			for _, d := range drives {
 				title, path, icon := filepath.Base(d.Path), d.Path, iconHardDrive
 				if d.Path == "/" {
-					title, path, icon = "启动磁盘", "系统所在的磁盘", iconLaptopMinimal
+					title, path, icon = i18n.T("启动磁盘"), i18n.T("系统所在的磁盘"), iconLaptopMinimal
 				} else if title == string(filepath.Separator) {
 					title = d.Path
 				}
 				settingRow(icon, title, func() string { return middleTruncatePath(path, 52) }, func() {
-					ui.Text(fmt.Sprintf("%s 项", formatIntComma(d.Files))).Style(stNumber).Tooltip(d.Path)
+					ui.Text(fmt.Sprintf(i18n.T("%s 项"), formatIntComma(d.Files))).Style(stNumber).Tooltip(d.Path)
 				})
 			}
 		})
@@ -810,44 +812,44 @@ func (a *client) volumeList() {
 func (a *client) permissionRow() {
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Show(a.access.granted, func() {
-			settingRow(iconShieldCheck, "完全磁盘访问权限", func() string {
-				return "已开启完全磁盘访问权限，系统文件和缓存目录会自动跳过。"
+			settingRow(iconShieldCheck, i18n.T("完全磁盘访问权限"), func() string {
+				return i18n.T("已开启完全磁盘访问权限，系统文件和缓存目录会自动跳过。")
 			}, func() {
-				ui.Text("已开启").Style(stNumber)
+				ui.Text(i18n.T("已开启")).Style(stNumber)
 			})
 		}, func() {
-			settingRow(iconShield, "完全磁盘访问权限", func() string {
-				return "开启后可以搜索桌面、文稿、下载等系统保护文件夹里的文件。"
+			settingRow(iconShield, i18n.T("完全磁盘访问权限"), func() string {
+				return i18n.T("开启后可以搜索桌面、文稿、下载等系统保护文件夹里的文件。")
 			}, func() {
-				ui.Button("打开隐私设置").Style(stButton).OnClick(a.requestDiskAccess)
+				ui.Button(i18n.T("打开隐私设置")).Style(stButton).OnClick(a.requestDiskAccess)
 			})
 		})
 	})
 }
 
 func (a *client) maintenancePage() {
-	pageHeader("索引维护", "新增或修改的文件会自动更新；如果没搜到最新文件，可以手动刷新一下。")
+	pageHeader(i18n.T("索引维护"), i18n.T("新增或修改的文件会自动更新；如果没搜到最新文件，可以手动刷新一下。"))
 	a.maintenanceActions()
 	a.updateSection()
 	if a.access != nil {
-		section("权限", nil, nil, a.permissionRow)
+		section(i18n.T("权限"), nil, nil, a.permissionRow)
 	}
 }
 
 func (a *client) maintenanceActions() {
-	section("维护", nil, nil, func() {
-		settingRow(iconRotateCW, "刷新索引", func() string {
-			return "重新扫描一遍文件夹，补齐可能漏掉的新文件（" + modKeySymbol() + " R）"
+	section(i18n.T("维护"), nil, nil, func() {
+		settingRow(iconRotateCW, i18n.T("刷新索引"), func() string {
+			return fmt.Sprintf(i18n.T("重新扫描一遍文件夹，补齐可能漏掉的新文件（%s R）"), modKeySymbol())
 		}, func() {
-			ui.Button("立即刷新").Style(stButton).Disabled(a.working).OnClick(a.refresh)
+			ui.Button(i18n.T("立即刷新")).Style(stButton).Disabled(a.working).OnClick(a.refresh)
 		})
 		if a.index != nil {
-			settingRow(iconDatabase, "清理索引空间", func() string { return "清理旧记录，释放多余的硬盘空间" }, func() {
+			settingRow(iconDatabase, i18n.T("清理索引空间"), func() string { return i18n.T("清理旧记录，释放多余的硬盘空间") }, func() {
 				ui.Button(func() string {
 					if a.compacting.Get() {
-						return "正在压缩…"
+						return i18n.T("正在压缩…")
 					}
-					return "压缩优化"
+					return i18n.T("压缩优化")
 				}).Style(stButton).Disabled(func() bool { return a.working() || a.compacting.Get() }).OnClick(a.compactIndex)
 			})
 		}

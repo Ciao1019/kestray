@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 )
 
 // Media text remains searchable when the embedding service is off. Each
@@ -308,7 +309,7 @@ func (x *Index) IndexMedia(ctx context.Context, engine Transcriber, report func(
 }
 
 func (x *Index) runSpeechWave(ctx context.Context, wave []fileRow, batcher BatchTranscriber, p *Progress, report func(Progress)) error {
-	changed := errors.New("媒体已变更或暂时不可读")
+	changed := errors.New(i18n.T("媒体已变更或暂时不可读"))
 	var needWhisper []fileRow
 	var whisperPaths []string
 	for _, f := range wave {
@@ -388,7 +389,7 @@ func (x *Index) runSpeechWave(ctx context.Context, wave []fileRow, batcher Batch
 }
 
 func readTrack(ctx context.Context, f fileRow, track int, engine Transcriber) ([]timedText, error) {
-	changed := errors.New("媒体已变更或暂时不可读")
+	changed := errors.New(i18n.T("媒体已变更或暂时不可读"))
 	if !CanRead(f.path, f.size, f.modified) {
 		return nil, changed
 	}

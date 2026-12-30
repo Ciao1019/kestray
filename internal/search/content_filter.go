@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"kestray/internal/i18n"
 )
 
 // ExtRule skips content indexing for files matching Ext when MaxBytes is zero
@@ -39,11 +41,11 @@ func parsePositiveByteSize(raw string) (int64, error) {
 		}
 	}
 	if unitIdx <= 0 {
-		return 0, errors.New("大小格式无效")
+		return 0, errors.New(i18n.T("大小格式无效"))
 	}
 	num, err := strconv.ParseFloat(s[:unitIdx], 64)
 	if err != nil || math.IsNaN(num) || math.IsInf(num, 0) || num <= 0 {
-		return 0, errors.New("大小格式无效")
+		return 0, errors.New(i18n.T("大小格式无效"))
 	}
 	var mult float64
 	switch s[unitIdx:] {
@@ -56,11 +58,11 @@ func parsePositiveByteSize(raw string) (int64, error) {
 	case "g", "gb":
 		mult = 1024 * 1024 * 1024
 	default:
-		return 0, errors.New("大小单位无效")
+		return 0, errors.New(i18n.T("大小单位无效"))
 	}
 	n := num * mult
 	if n >= 1<<63 || n < 1 {
-		return 0, errors.New("大小超出有效范围")
+		return 0, errors.New(i18n.T("大小超出有效范围"))
 	}
 	return int64(math.Round(n)), nil
 }
@@ -75,7 +77,7 @@ func ParseSizeLimit(raw string) (int64, error) {
 	}
 	val, err := parsePositiveByteSize(s)
 	if err != nil {
-		return 0, errors.New("单文件大小上限格式无效，请填写如 50MB、500KB 或留空")
+		return 0, errors.New(i18n.T("单文件大小上限格式无效，请填写如 50MB、500KB 或留空"))
 	}
 	return val, nil
 }
@@ -136,17 +138,17 @@ func ParseExtRules(raw string) ([]ExtRule, error) {
 		extPart, sizePart, hasSize := strings.Cut(tok, ">")
 		ext, ok := normalizeFilterExt(extPart)
 		if !ok {
-			return nil, fmt.Errorf("文件类型过滤规则无效：%s（示例：.json, .csv, .pdf>50MB）", tok)
+			return nil, fmt.Errorf(i18n.T("文件类型过滤规则无效：%s（示例：.json, .csv, .pdf>50MB）"), tok)
 		}
 		var maxBytes int64
 		if hasSize {
 			if strings.TrimSpace(sizePart) == "" {
-				return nil, fmt.Errorf("文件类型过滤规则无效：%s（示例：.json, .csv, .pdf>50MB）", tok)
+				return nil, fmt.Errorf(i18n.T("文件类型过滤规则无效：%s（示例：.json, .csv, .pdf>50MB）"), tok)
 			}
 			var err error
 			maxBytes, err = parsePositiveByteSize(sizePart)
 			if err != nil {
-				return nil, fmt.Errorf("文件类型过滤规则无效：%s（示例：.json, .csv, .pdf>50MB）", tok)
+				return nil, fmt.Errorf(i18n.T("文件类型过滤规则无效：%s（示例：.json, .csv, .pdf>50MB）"), tok)
 			}
 		}
 		if prev, exists := merged[ext]; exists {

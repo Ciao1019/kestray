@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 )
 
 type Index struct {
@@ -307,7 +308,7 @@ func (x *Index) privateRoot(path string) bool {
 // their index but cannot supply lexical results, OCR jobs or vectors.
 func (x *Index) SetRoots(ctx context.Context, roots []string) error {
 	if len(roots) == 0 {
-		return errors.New("未发现可用的本机磁盘")
+		return errors.New(i18n.T("未发现可用的本机磁盘"))
 	}
 	err := x.write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM retry_vectors; DELETE FROM retry_media; UPDATE folders SET online=0"); err != nil {
@@ -315,7 +316,7 @@ func (x *Index) SetRoots(ctx context.Context, roots []string) error {
 		}
 		for _, path := range roots {
 			if !filepath.IsAbs(path) || x.privateRoot(path) {
-				return errors.New("磁盘路径无效")
+				return errors.New(i18n.T("磁盘路径无效"))
 			}
 			if _, err := tx.ExecContext(ctx, "INSERT INTO folders(path,online) VALUES(?,1) ON CONFLICT(path) DO UPDATE SET online=1", filepath.Clean(path)); err != nil {
 				return err

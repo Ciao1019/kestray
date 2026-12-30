@@ -183,6 +183,25 @@ func (x *Index) SetAppearance(ctx context.Context, mode string) error {
 	return err
 }
 
+// Language is the tag of the interface language picked in the settings, or
+// "" to follow the system.
+func (x *Index) Language(ctx context.Context) (string, error) {
+	if err := x.ensureSettings(ctx); err != nil {
+		return "", err
+	}
+	var tag string
+	err := x.db.QueryRowContext(ctx, `SELECT coalesce((SELECT value FROM settings WHERE key='language'),'')`).Scan(&tag)
+	return tag, err
+}
+
+func (x *Index) SetLanguage(ctx context.Context, tag string) error {
+	if err := x.ensureSettings(ctx); err != nil {
+		return err
+	}
+	_, err := x.db.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('language',?)`, tag)
+	return err
+}
+
 func (x *Index) IslandEnabled(ctx context.Context) (bool, error) {
 	if err := x.ensureSettings(ctx); err != nil {
 		return false, err

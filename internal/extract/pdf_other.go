@@ -4,17 +4,20 @@ package extract
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/ledongthuc/pdf"
+
+	"kestray/internal/i18n"
 )
 
 func (r *Reader) pdf(ctx context.Context, path string) (pages []Page, err error) {
 	// The PDF reader can panic while parsing damaged object graphs.
 	defer func() {
 		if recover() != nil {
-			err = fmt.Errorf("PDF 格式损坏")
+			err = errors.New(i18n.T("PDF 格式损坏"))
 		}
 	}()
 	f, doc, err := pdf.Open(path)
@@ -33,13 +36,13 @@ func (r *Reader) pdf(ctx context.Context, path string) (pages []Page, err error)
 			p.OCR = true
 			p.Text, readErr = r.recognize(ctx, path, i)
 			if readErr != nil && err == nil {
-				err = fmt.Errorf("第 %d 页 %w", i, readErr)
+				err = fmt.Errorf(i18n.T("第 %d 页 %w"), i, readErr)
 			}
 		}
 		pages = append(pages, p)
 	}
 	if n > maxPages {
-		err = fmt.Errorf("PDF 只读取前 %d 页", maxPages)
+		err = fmt.Errorf(i18n.T("PDF 只读取前 %d 页"), maxPages)
 	}
 	return pages, err
 }

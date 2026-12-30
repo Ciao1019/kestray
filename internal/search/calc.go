@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"kestray/internal/i18n"
 )
 
 const CalcHitID int64 = -1
@@ -51,7 +53,7 @@ func EvalCalc(raw string) (Hit, bool) {
 		Kind:     Calc,
 		Source:   "calc",
 		Title:    "= " + prettyValue,
-		Subtitle: strings.TrimSpace(raw) + " · 按 ↵ 复制计算结果",
+		Subtitle: strings.TrimSpace(raw) + i18n.T(" · 按 ↵ 复制计算结果"),
 		Body:     rawValue,
 	}, true
 }

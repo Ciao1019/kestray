@@ -16,6 +16,7 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"kestray/internal/embedding"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -45,7 +46,7 @@ func (a *client) setQueryImageBytes(name, sourcePath string, raw []byte) bool {
 		return false
 	}
 	if strings.TrimSpace(name) == "" {
-		name = "参考图片"
+		name = i18n.T("参考图片")
 	}
 	a.cancelPopupRun()
 	a.closePeek()
@@ -140,7 +141,7 @@ func (a *client) tryPasteImageFromClipboard() bool {
 	}
 	for _, f := range []transfer.Format{transfer.PNG, "image/jpeg", "image/webp", "image/bmp"} {
 		if raw, err := data.Read(f); err == nil && len(raw) > 0 {
-			return a.setQueryImageBytes("剪贴板图片", "", raw)
+			return a.setQueryImageBytes(i18n.T("剪贴板图片"), "", raw)
 		}
 	}
 	return false
@@ -158,10 +159,10 @@ func (a *client) chooseImageForSearch() {
 		picker = func() (string, error) {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 				Parent:      a.popupWin,
-				Title:       "选择用于搜索的参考图片",
-				ButtonLabel: "以图搜图",
+				Title:       i18n.T("选择用于搜索的参考图片"),
+				ButtonLabel: i18n.T("以图搜图"),
 				Filters: []mygo.FileFilter{{
-					Name:       "图片",
+					Name:       i18n.TC("filter", "图片"),
 					Extensions: []string{"png", "jpg", "jpeg", "webp", "bmp"},
 					MIMETypes:  []string{"image/png", "image/jpeg", "image/webp", "image/bmp"},
 				}},

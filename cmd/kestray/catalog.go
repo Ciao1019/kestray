@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 	"kestray/internal/speech"
 )
@@ -62,14 +63,14 @@ func (a *client) startScan(silent bool) {
 	if a.scanningNames {
 		if !silent && a.silentScan {
 			a.silentScan = false
-			a.names.Set("正在检查本机磁盘…")
+			a.names.Set(i18n.T("正在检查本机磁盘…"))
 		}
 		return
 	}
 	// Tray, shortcut and launcher can all request a scan during onboarding.
 	if a.needsScope() {
 		a.choosing.Set(true)
-		a.toast("请先保存索引范围")
+		a.toast(i18n.T("请先保存索引范围"))
 		return
 	}
 	a.pause()
@@ -83,7 +84,7 @@ func (a *client) startScan(silent bool) {
 	a.scanningNames = true
 	a.silentScan = silent
 	if !silent {
-		a.names.Set("正在检查本机磁盘…")
+		a.names.Set(i18n.T("正在检查本机磁盘…"))
 	}
 	hints := make(chan search.DirectoryChange, 128)
 	a.workers.Go(func() {
@@ -119,7 +120,7 @@ func (a *client) startScan(silent bool) {
 		if a.live {
 			a.monitor(ctx, roots, hints)
 		}
-		p, err := a.index.ScanNamesLive(ctx, hints, a.progress(ctx, a.names, "增量扫描"))
+		p, err := a.index.ScanNamesLive(ctx, hints, a.progress(ctx, a.names, i18n.T("增量扫描")))
 		a.publishDrives(ctx, false)
 		a.post(ctx, func() {
 			a.scanningNames = false
@@ -150,9 +151,9 @@ func (a *client) compactIndex() {
 		a.post(a.ctx, func() {
 			a.compacting.Set(false)
 			if err != nil {
-				a.notice.Set("压缩索引库失败 · " + err.Error())
+				a.notice.Set(i18n.T("压缩索引库失败 · ") + err.Error())
 			} else {
-				a.toast("索引库已压缩优化")
+				a.toast(i18n.T("索引库已压缩优化"))
 			}
 		})
 	})
@@ -214,9 +215,9 @@ func (a *client) progress(ctx context.Context, stage *ui.Signal[string], label s
 		a.post(ctx, func() {
 			if !(stage == a.names && a.silentScan) {
 				if p.Pruned > 0 {
-					stage.Set(fmt.Sprintf("清理冗余缓存索引 · 已移除 %d 条记录", p.Pruned))
+					stage.Set(fmt.Sprintf(i18n.T("清理冗余缓存索引 · 已移除 %d 条记录"), p.Pruned))
 				} else {
-					stage.Set(fmt.Sprintf("%s · 已处理 %d 项", label, p.Processed))
+					stage.Set(fmt.Sprintf(i18n.T("%s · 已处理 %d 项"), label, p.Processed))
 				}
 			}
 			// Only surface newly indexed matches mid-pass if the user typed a query
@@ -251,9 +252,9 @@ func (a *client) extract() {
 	}
 	ctx, cancel := context.WithCancel(a.catalog)
 	a.stopContent = cancel
-	a.content.Set("正在读取正文和图片文字…")
+	a.content.Set(i18n.T("正在读取正文和图片文字…"))
 	a.workers.Go(func() {
-		p, err := a.index.Extract(ctx, a.progress(ctx, a.content, "正文与 OCR"))
+		p, err := a.index.Extract(ctx, a.progress(ctx, a.content, i18n.T("正文与 OCR")))
 		a.publishDrives(ctx, false)
 		a.post(ctx, func() {
 			cancel()
@@ -348,7 +349,7 @@ func (a *client) indexMedia() {
 	}
 	ctx, cancel := context.WithCancel(a.catalog)
 	a.stopMedia = cancel
-	a.mediaStatus.Set("正在处理音视频…")
+	a.mediaStatus.Set(i18n.T("正在处理音视频…"))
 	a.workers.Go(func() {
 		var engine search.Transcriber
 		if voice {
@@ -365,7 +366,7 @@ func (a *client) indexMedia() {
 				a.post(ctx, func() { a.mediaNotice.Set(err.Error()) })
 			}
 		}
-		p, err := a.index.IndexMedia(ctx, engine, a.progress(ctx, a.mediaStatus, "音视频识别"))
+		p, err := a.index.IndexMedia(ctx, engine, a.progress(ctx, a.mediaStatus, i18n.T("音视频识别")))
 		a.publishDrives(ctx, false)
 		a.post(ctx, func() {
 			cancel()
@@ -408,9 +409,9 @@ func (a *client) encode() {
 	deferAudio := a.mediaStatus.Peek() != ""
 	ctx, cancel := context.WithCancel(a.catalog)
 	a.stopEncoding = cancel
-	a.vectors.Set("正在生成语义向量…")
+	a.vectors.Set(i18n.T("正在生成语义向量…"))
 	a.workers.Go(func() {
-		p, err := a.index.EncodeWithOptions(ctx, server, search.EncodeOptions{DeferPendingAudio: deferAudio}, a.progress(ctx, a.vectors, "语义向量"))
+		p, err := a.index.EncodeWithOptions(ctx, server, search.EncodeOptions{DeferPendingAudio: deferAudio}, a.progress(ctx, a.vectors, i18n.T("语义向量")))
 		a.publishDrives(ctx, false)
 		a.post(ctx, func() {
 			cancel()
@@ -462,7 +463,7 @@ func (a *client) monitor(ctx context.Context, roots []string, hints chan<- searc
 			return a.index.IgnoreChange(filepath.Join(root, rel))
 		})
 		if err != nil {
-			a.post(ctx, func() { a.notice.Set(root + " 暂时无法监听变更，可手动刷新") })
+			a.post(ctx, func() { a.notice.Set(root + i18n.T(" 暂时无法监听变更，可手动刷新")) })
 			continue
 		}
 		a.workers.Go(func() {
@@ -475,7 +476,7 @@ func (a *client) monitor(ctx context.Context, roots []string, hints chan<- searc
 						rescanIfVolumesChanged()
 						return
 					}
-					a.post(ctx, func() { a.notice.Set(root + " 的变更监听已停止，请刷新索引") })
+					a.post(ctx, func() { a.notice.Set(root + i18n.T(" 的变更监听已停止，请刷新索引")) })
 					return
 				}
 				// An overflow is reported as a single "." hint. Let the watcher

@@ -5,6 +5,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"kestray/internal/i18n"
 )
 
 func toolbarGlyph(path string) *ui.SVG {
@@ -55,33 +57,33 @@ func (a *client) popupToolbar(compact func() bool, height func() float32) {
 		ui.Row().Style(line, s.Gap(2)).Children(func() {
 			if islandSupported {
 				ui.Show(a.islandSearchOpen, func() {
-					buttonGlyph(panelButton("在居中搜索框打开", a.showPopup).Tooltip(func() string {
-						return "在居中搜索框打开 (" + shortcutDisplay(a.shortcut.Get()) + ")"
+					buttonGlyph(panelButton(i18n.T("在居中搜索框打开"), a.showPopup).Tooltip(func() string {
+						return i18n.T("在居中搜索框打开 (") + shortcutDisplay(a.shortcut.Get()) + ")"
 					}), centerGlyph)
 				})
 			}
 			recent := func() bool {
 				return a.browsingRecent.Get() && a.query.Get() == "" && a.kind.Get() == "" && a.imageQuery.Get() == nil
 			}
-			buttonGlyph(panelButton("最近修改", func() {
+			buttonGlyph(panelButton(i18n.T("最近修改"), func() {
 				show := !ui.Untrack(recent)
 				a.query.Set("")
 				a.imageQuery.Set(nil)
 				a.startQuery("", show)
 			}).AccessSelected(recent).Style(s.When(recent, s.Background(qaChipBg), s.TextColor(qaText))), recentGlyph)
-			buttonGlyph(panelButton("固定搜索框", func() {
+			buttonGlyph(panelButton(i18n.T("固定搜索框"), func() {
 				a.pinned.Set(!a.pinned.Peek())
 			}).AccessSelected(a.pinned.Get).Tooltip(func() string {
 				if a.pinned.Get() {
-					return "取消固定"
+					return i18n.T("取消固定")
 				}
-				return "固定搜索框，切换应用时保持显示"
+				return i18n.T("固定搜索框，切换应用时保持显示")
 			}).Style(s.When(a.pinned.Get, s.Background(qaChipBg), s.TextColor(qaText))), pinGlyph)
-			panelButton("切换窗口大小", a.toggleWidePopup).AccessSelected(a.widePopup.Get).Tooltip(func() string {
+			panelButton(i18n.T("切换窗口大小"), a.toggleWidePopup).AccessSelected(a.widePopup.Get).Tooltip(func() string {
 				if a.widePopup.Get() {
-					return "恢复窗口大小"
+					return i18n.T("恢复窗口大小")
 				}
-				return "放大搜索框"
+				return i18n.T("放大搜索框")
 			}).Children(func() {
 				ui.Icon(func() *ui.SVG {
 					if a.widePopup.Get() {
@@ -90,7 +92,7 @@ func (a *client) popupToolbar(compact func() bool, height func() float32) {
 					return expandGlyph
 				}).Style(s.FontSize(15.5))
 			})
-			buttonGlyph(panelButton("设置与进度", a.showSettings).Tooltip("设置与进度 ("+modKeySymbol()+",)"), iconSettings2)
+			buttonGlyph(panelButton(i18n.T("设置与进度"), a.showSettings).Tooltip(i18n.T("设置与进度 (")+modKeySymbol()+",)"), iconSettings2)
 		})
 	}
 	rowStyle := s.Of(
@@ -140,7 +142,7 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 			).Children(func() {
 				ui.Icon(func() *ui.SVG { return kindGlyph(a.kind.Get()) }).Style(s.FontSize(14), s.TextColor(qaText), s.NoShrink(true))
 				ui.Text(func() string { return kindLabel(a.kind.Get()) }).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(qaText), s.NoWrap(true))
-				ui.ButtonBase().Label("清除筛选").Tooltip("清除类型筛选").KeepFocus().Style(
+				ui.ButtonBase().Label(i18n.T("清除筛选")).Tooltip(i18n.T("清除类型筛选")).KeepFocus().Style(
 					s.Width(20), s.Height(20), s.Radius(10), s.NoShrink(true),
 					s.Align(s.Center), s.Justify(s.Center), s.TextColor(qaSubtle),
 					s.Hover(s.Background(qaRowActive), s.TextColor(qaText)), popupPress,
@@ -176,7 +178,7 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 					ui.Icon(iconImage).Style(s.FontSize(14), s.TextColor(qaMarkText), s.NoShrink(true))
 				}
 				ui.Text(iq.name).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(qaText), s.SingleLine(true), s.MinWidth(0))
-				ui.ButtonBase().Label("清除参考图").Tooltip("移除参考图片").KeepFocus().Style(
+				ui.ButtonBase().Label(i18n.T("清除参考图")).Tooltip(i18n.T("移除参考图片")).KeepFocus().Style(
 					s.Width(20), s.Height(20), s.Radius(10), s.NoShrink(true),
 					s.Align(s.Center), s.Justify(s.Center), s.TextColor(qaSubtle),
 					s.Hover(s.Background(qaRowActive), s.TextColor(qaText)), popupPress,
@@ -185,19 +187,19 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 				})
 			})
 		})
-		a.input = a.popupTextInput(a.query, "搜索本地文件", "搜索应用、文件或正文…")
+		a.input = a.popupTextInput(a.query, i18n.T("搜索本地文件"), i18n.T("搜索应用、文件或正文…"))
 		a.input.Placeholder(func() string {
 			if a.fileDropOver.Get() {
-				return "松开鼠标即可以图搜图…"
+				return i18n.T("松开鼠标即可以图搜图…")
 			}
 			if a.imageQuery.Get() != nil {
-				return "可叠加筛选（如 video:、in:目录）或补充词…"
+				return i18n.T("可叠加筛选（如 video:、in:目录）或补充词…")
 			}
-			return "搜索应用、文件或正文…"
+			return i18n.T("搜索应用、文件或正文…")
 		})
 		ui.OnCleanup(func() { a.input = nil })
 		ui.Show(func() bool { return a.query.Get() != "" }, func() {
-			ui.ButtonBase().Label("清除搜索").Tooltip("清除输入").KeepFocus().Style(
+			ui.ButtonBase().Label(i18n.T("清除搜索")).Tooltip(i18n.T("清除输入")).KeepFocus().Style(
 				s.Width(24), s.Height(24), s.Radius(12), s.NoShrink(true),
 				s.Align(s.Center), s.Justify(s.Center), s.TextColor(qaMuted),
 				s.Hover(s.Background(qaChipBg), s.TextColor(qaText)),
@@ -215,8 +217,8 @@ func (a *client) popupComposer(height func() float32, compact func() bool) {
 				ui.Icon(iconX).Style(s.FontSize(13))
 			})
 		})
-		buttonGlyph(panelButton("以图搜图", a.chooseImageForSearch).
-			Tooltip("以图搜图（也可直接粘贴或拖入图片）").
+		buttonGlyph(panelButton(i18n.T("以图搜图"), a.chooseImageForSearch).
+			Tooltip(i18n.T("以图搜图（也可直接粘贴或拖入图片）")).
 			AccessSelected(func() bool { return a.imageQuery.Get() != nil }).
 			Style(
 				s.Width(26), s.Height(26), s.Radius(8),
@@ -242,7 +244,7 @@ func (a *client) submitQuery() {
 
 func (a *client) filterTrigger(compact func() bool) {
 	semActive := func() bool { return a.server.Get() != nil }
-	ui.ButtonBase().Label("筛选与引擎").Expanded(a.pickerOpen.Get).Tooltip("切换检索类型与引擎 (Tab)").
+	ui.ButtonBase().Label(i18n.T("筛选与引擎")).Expanded(a.pickerOpen.Get).Tooltip(i18n.T("切换检索类型与引擎 (Tab)")).
 		KeepFocus().Style(
 		s.Direction(s.Horizontal), s.Align(s.Center), s.NoShrink(true),
 		s.Height(30), s.Radius(9), s.Padding(0, 9), s.Gap(5),
@@ -264,12 +266,12 @@ func (a *client) filterTrigger(compact func() bool) {
 		)
 		ui.Text(func() string {
 			if a.loading.Get() != "" {
-				return "加载中"
+				return i18n.T("加载中")
 			}
 			if a.server.Get() != nil {
-				return "语义"
+				return i18n.T("语义")
 			}
-			return "筛选"
+			return i18n.T("筛选")
 		}).Style(s.FontSize(12), s.FontWeight(s.Medium), s.NoWrap(true))
 		ui.Show(func() bool { return !compact() && a.loading.Get() == "" }, func() {
 			kbdKey("Tab")
@@ -294,13 +296,13 @@ func (a *client) popupIdleFooter(compact func() bool) {
 						}
 					})
 				})
-				ui.Text("随时呼出").Style(s.FontSize(11.5), s.TextColor(qaMuted), s.NoWrap(true))
+				ui.Text(i18n.T("随时呼出")).Style(s.FontSize(11.5), s.TextColor(qaMuted), s.NoWrap(true))
 			})
 		})
 		ui.Box().Style(flex)
-		footerItem(func() string { return "最近" }, "↓")
+		footerItem(func() string { return i18n.T("最近") }, "↓")
 		ui.Show(compact, func() {
-			footerItem(func() string { return "筛选" }, "Tab")
+			footerItem(func() string { return i18n.T("筛选") }, "Tab")
 		})
 	})
 }
@@ -311,13 +313,13 @@ func (a *client) peekInputBar() {
 		s.Padding(0, 18, 0, 12),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(qaLine),
 	).Children(func() {
-		buttonGlyph(panelButton("返回列表", a.closePeek), iconArrowLeft)
+		buttonGlyph(panelButton(i18n.T("返回列表"), a.closePeek), iconArrowLeft)
 		ui.Row().Style(line, s.Gap(5), s.Padding(0, 4, 0, 8), s.Height(28), s.Radius(10), s.MaxWidth(s.Percent(42)), s.Background(qaChipBg)).Children(func() {
 			ui.Image(func() ui.ImageSource { return kindGlyph(a.currentPeekHit().Kind) }).Style(s.Width(15), s.Height(15), s.TextColor(qaText), s.NoShrink(true))
 			ui.Text(func() string { return a.currentPeekHit().Name() }).Style(s.FontSize(12), s.TextColor(qaText), s.SingleLine(true), s.MinWidth(0))
-			buttonGlyph(panelButton("关闭预览", a.closePeek).Style(s.Width(20), s.Height(20)), iconX)
+			buttonGlyph(panelButton(i18n.T("关闭预览"), a.closePeek).Style(s.Width(20), s.Height(20)), iconX)
 		})
-		a.peekInput = a.popupTextInput(a.peekDraft, "预览内查找", "查找当前内容…")
+		a.peekInput = a.popupTextInput(a.peekDraft, i18n.T("预览内查找"), i18n.T("查找当前内容…"))
 		ui.OnCleanup(func() { a.peekInput = nil })
 	})
 }

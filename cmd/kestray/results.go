@@ -25,6 +25,7 @@ import (
 	"github.com/egoist/mygo/ui/video"
 
 	"kestray/internal/extract"
+	"kestray/internal/i18n"
 	"kestray/internal/search"
 )
 
@@ -46,53 +47,53 @@ func kindGlyph(kind string) *ui.SVG {
 func kindLabel(kind string) string {
 	switch kind {
 	case search.App:
-		return "应用"
+		return i18n.T("应用")
 	case search.Calc:
-		return "计算器"
+		return i18n.T("计算器")
 	case search.Command:
-		return "指令"
+		return i18n.T("指令")
 	case search.Directory:
-		return "文件夹"
+		return i18n.T("文件夹")
 	case extract.Document:
-		return "文档"
+		return i18n.T("文档")
 	case extract.PDF:
 		return "PDF"
 	case extract.Image:
-		return "图片"
+		return i18n.T("图片")
 	case extract.Video:
-		return "视频"
+		return i18n.T("视频")
 	case extract.Audio:
-		return "音频"
+		return i18n.T("音频")
 	default:
-		return "文件"
+		return i18n.T("文件")
 	}
 }
 
 func hitVerb(kind string) string {
 	switch kind {
 	case search.App:
-		return "启动"
+		return i18n.T("启动")
 	case search.Calc:
-		return "复制"
+		return i18n.T("复制")
 	case search.Command:
-		return "执行"
+		return i18n.T("执行")
 	default:
-		return "打开"
+		return i18n.T("打开")
 	}
 }
 
 func hitActionLabel(kind string) string {
 	switch kind {
 	case search.App:
-		return "启动应用"
+		return i18n.T("启动应用")
 	case search.Calc:
-		return "复制结果"
+		return i18n.T("复制结果")
 	case search.Command:
-		return "执行指令"
+		return i18n.T("执行指令")
 	case search.Directory:
-		return "打开文件夹"
+		return i18n.T("打开文件夹")
 	default:
-		return "打开文件"
+		return i18n.T("打开文件")
 	}
 }
 
@@ -211,7 +212,7 @@ func (a *client) results(maxH func() float32, drawer *ui.Animated) {
 			s.Cursor(s.CursorDefault),
 			s.Background(s.Transparent),
 			s.BorderWidth(0),
-		).Label("搜索结果")
+		).Label(i18n.T("搜索结果"))
 		list := a.list
 		// The rows under the bottom edge fade out, as in the reference, until
 		// the list reaches its end.
@@ -272,7 +273,7 @@ func tileFor(kind string) hitTile {
 
 func hitGroupLabel(h search.Hit) string {
 	if h.Semantic {
-		return "语义相关"
+		return i18n.T("语义相关")
 	}
 	return kindLabel(h.Kind)
 }
@@ -447,7 +448,7 @@ func semanticBadge() {
 		s.Background(qaTagBg),
 	).Children(func() {
 		ui.Icon(iconBrainCircuit).Style(s.FontSize(12), s.TextColor(qaText))
-		ui.Text("语义匹配").Style(s.FontSize(10.5), s.FontWeight(s.Medium), s.TextColor(qaText), s.NoWrap(true))
+		ui.Text(i18n.T("语义匹配")).Style(s.FontSize(10.5), s.FontWeight(s.Medium), s.TextColor(qaText), s.NoWrap(true))
 	})
 }
 
@@ -613,7 +614,7 @@ func (a *client) peekActions(h search.Hit) []peekAction {
 		actions = append(actions,
 			peekAction{
 				id:    "reveal",
-				label: "在文件夹中显示",
+				label: i18n.T("在文件夹中显示"),
 				hints: []string{mod, "↵"},
 				run: func() {
 					a.hidePopup()
@@ -622,14 +623,14 @@ func (a *client) peekActions(h search.Hit) []peekAction {
 			},
 			peekAction{
 				id:    "copy_path",
-				label: "复制路径",
+				label: i18n.T("复制路径"),
 				run: func() {
 					if c := a.popupCtx; c != nil {
 						c.WriteClipboardThen(h.Path, func(err error) {
 							if err != nil {
 								a.showErrorOn(c, err)
 							} else {
-								c.Toast("路径已复制")
+								c.Toast(i18n.T("路径已复制"))
 							}
 						})
 					}
@@ -639,7 +640,7 @@ func (a *client) peekActions(h search.Hit) []peekAction {
 		if h.Kind != search.App && a.previewFile != nil {
 			actions = append(actions, peekAction{
 				id:    "quicklook",
-				label: "系统快速预览",
+				label: i18n.T("系统快速预览"),
 				hints: []string{"Space"},
 				run:   func() { a.previewHitFromPopup(h) },
 			})
@@ -764,7 +765,7 @@ func (a *client) peekPanel(maxH func() float32) {
 					})
 					if longBody {
 						more := ui.ButtonBase().
-							Label("展开或收起全文").
+							Label(i18n.T("展开或收起全文")).
 							Style(s.BorderWidth(0), s.Background(s.Transparent), s.Padding(0, 2)).
 							OnClick(func() {
 								a.peekExpanded.Update(func(v bool) bool { return !v })
@@ -774,9 +775,9 @@ func (a *client) peekPanel(maxH func() float32) {
 						more.Children(func() {
 							ui.Text(func() string {
 								if a.peekExpanded.Get() {
-									return "收起"
+									return i18n.T("收起")
 								}
-								return "展开全文"
+								return i18n.T("展开全文")
 							}).Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(qaText))
 						})
 					}
@@ -790,7 +791,7 @@ func (a *client) peekPanel(maxH func() float32) {
 				actions := a.peekActions(h)
 				if len(actions) > 0 {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(4, 0, 0, 0)).Children(func() {
-						ui.Text("快捷操作").Style(s.FontSize(11), s.FontWeight(s.Semibold), s.LetterSpacing(0.5), s.TextColor(qaSubtle))
+						ui.Text(i18n.T("快捷操作")).Style(s.FontSize(11), s.FontWeight(s.Semibold), s.LetterSpacing(0.5), s.TextColor(qaSubtle))
 						ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
 							for i, act := range actions {
 								idx := i
@@ -838,7 +839,7 @@ func (a *client) hitLocation(h search.Hit) {
 	ui.Row().Style(line).Children(func() {
 		ui.Text(h.Location()).Style(s.FontSize(12.5), s.TextColor(qaText), s.FontWeight(s.Semibold))
 		ui.Show(func() bool { return a.currentPeekHit().Semantic }, func() {
-			ui.Text("语义匹配").Style(s.FontSize(12), s.TextColor(qaSubtle))
+			ui.Text(i18n.T("语义匹配")).Style(s.FontSize(12), s.TextColor(qaSubtle))
 		})
 	})
 }
@@ -867,7 +868,7 @@ func previewData(ctx context.Context, h search.Hit) ([]byte, error) {
 		return nil, err
 	}
 	if config.Height <= 0 || config.Width > 32000000/config.Height {
-		return nil, errors.New("图片过大")
+		return nil, errors.New(i18n.T("图片过大"))
 	}
 	if _, err = f.Seek(0, 0); err != nil {
 		return nil, err
@@ -907,12 +908,12 @@ func (a *client) preview(h search.Hit) {
 			if img == nil {
 				ui.Text(func() string {
 					if failed.Get() {
-						return "暂无预览"
+						return i18n.T("暂无预览")
 					}
-					return "正在加载画面…"
+					return i18n.T("正在加载画面…")
 				}).Style(s.FontSize(12), s.TextColor(qaMuted))
 			} else {
-				ui.Image(img).Fit(ui.Contain).Style(fill, s.Radius(10)).Label("视频预览")
+				ui.Image(img).Fit(ui.Contain).Style(fill, s.Radius(10)).Label(i18n.T("视频预览"))
 			}
 		} else if img != nil {
 			im := ui.Image(img).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(168), s.Radius(10), s.Background(qaTagBg))
@@ -964,7 +965,7 @@ func (a *client) media(h search.Hit, compact bool) {
 			var stream *audio.Player
 			var err error
 			if !search.CanRead(h.Path, h.Size, h.Modified) {
-				err = errors.New("文件已更改或暂时不可读，请刷新索引")
+				err = errors.New(i18n.T("文件已更改或暂时不可读，请刷新索引"))
 			} else if h.Kind == extract.Audio && ctx.Err() == nil {
 				stream, err = openAudio(h.Path)
 			}
@@ -1001,7 +1002,7 @@ func (a *client) media(h search.Hit, compact bool) {
 		ui.Box().Style(area, s.Radius(10), s.Background(qaTagBg), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.DynamicOn(player.Get, func(p clipPlayer) {
 				if v, ok := p.(*ui.VideoPlayer); ok {
-					ui.Video(v).Fit(ui.Contain).Style(fill, s.Position(s.Absolute), s.Insets(0), s.Radius(10)).Label("视频播放")
+					ui.Video(v).Fit(ui.Contain).Style(fill, s.Position(s.Absolute), s.Insets(0), s.Radius(10)).Label(i18n.T("视频播放"))
 				}
 			})
 			ui.Show(func() bool {
@@ -1020,12 +1021,12 @@ func (a *client) media(h search.Hit, compact bool) {
 			if p == nil {
 				btn := ui.Button(func() string {
 					if loading.Get() {
-						return "正在打开…"
+						return i18n.T("正在打开…")
 					}
 					if h.Source == "name" {
-						return "播放视频"
+						return i18n.T("播放视频")
 					}
-					return "播放命中片段"
+					return i18n.T("播放命中片段")
 				}).Disabled(loading).
 					Style(
 						s.Padding(6, 12), s.Radius(9),
@@ -1089,11 +1090,11 @@ func (a *client) playback(h search.Hit, p clipPlayer, closePlayer func()) {
 		btn := ui.Button(func() string {
 			if paused.Get() {
 				if finished {
-					return "重新播放"
+					return i18n.T("重新播放")
 				}
-				return "继续播放"
+				return i18n.T("继续播放")
 			}
-			return "暂停"
+			return i18n.T("暂停")
 		}).Style(
 			s.Padding(5, 11), s.Radius(9),
 			s.BorderWidth(1), s.BorderColor(qaBorder),
@@ -1113,9 +1114,9 @@ func (a *client) playback(h search.Hit, p clipPlayer, closePlayer func()) {
 			return fmt.Sprintf("%02d:%02d", sec/60, sec%60)
 		}).Style(s.FontSize(12), s.TextColor(qaSubtle), s.NoWrap(true))
 		ui.Box().Style(flex)
-		rBtn := iconButton(iconRotateCCW, "从头重播", func() { play(true) })
+		rBtn := iconButton(iconRotateCCW, i18n.T("从头重播"), func() { play(true) })
 		rBtn.KeepFocus()
-		xBtn := iconButton(iconX, "关闭播放", closePlayer)
+		xBtn := iconButton(iconX, i18n.T("关闭播放"), closePlayer)
 		xBtn.KeepFocus()
 	})
 }
