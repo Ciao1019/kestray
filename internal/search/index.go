@@ -29,6 +29,7 @@ type Index struct {
 	activeScope     atomic.Pointer[Scope]
 	activeRoots     atomic.Pointer[[]string]
 	contentFilter   atomic.Pointer[ContentFilter]
+	updateSchedule  atomic.Pointer[UpdateSchedule]
 }
 
 type Drive struct {
@@ -213,6 +214,12 @@ func Open(dir string, privateDirs ...string) (*Index, error) {
 		return nil, err
 	}
 	x.contentFilter.Store(&initialFilter)
+	initialSchedule, err := x.loadUpdateSchedule(context.Background())
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	x.updateSchedule.Store(&initialSchedule)
 	if err = x.prepareModel(context.Background()); err != nil {
 		db.Close()
 		return nil, err

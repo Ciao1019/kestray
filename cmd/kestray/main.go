@@ -145,6 +145,7 @@ func main() {
 		if app.tray != nil {
 			app.tray.Destroy()
 		}
+		app.stopSchedulerLoop()
 		app.workers.Wait()
 		if server := app.server.Peek(); server != nil {
 			if app.index != nil {
@@ -223,7 +224,15 @@ type client struct {
 	folders                                []string
 	scope                                  search.Scope
 	scopeDraft                             *folderDraft
+	pendingScopeTab                        string
 	choosing                               *ui.Signal[bool]
+	schedule                               *ui.Signal[search.UpdateSchedule]
+	scheduleWaiting                        *ui.Signal[bool]
+	manualOverride                         bool
+	userPaused                             bool
+	stopScheduler                          context.CancelFunc
+	schedulerWG                            sync.WaitGroup
+	now                                    func() time.Time
 	access                                 *diskAccess
 	modelError                             *ui.Signal[string]
 	live                                   bool
@@ -277,11 +286,12 @@ type client struct {
 	launchApp                              func(mygo.InstalledApp) error
 	fileIcon                               func(string, int) ([]byte, error)
 	pickImageFile                          func() (string, error)
+	pickFolders                            func() ([]string, error)
 	installedApps                          []mygo.InstalledApp
 	appsLoadedAt                           time.Time
 	iconCache                              map[string]*ui.Signal[*ui.Bitmap]
 	enableCommands, loadingApps, dragging  bool
-	pickingImage                           bool
+	pickingImage, pickingFolders           bool
 	keepPopupOpenUntil                     time.Time
 }
 
@@ -300,7 +310,9 @@ func newClient(ctx context.Context, index *search.Index, resources, models strin
 		totals:     ui.NewSignal(search.Totals{}),
 		downloaded: ui.NewSignal[int64](-1),
 		choosing:   ui.NewSignal(false), modelError: ui.NewSignal(""),
-		mediaStatus: ui.NewSignal(""), mediaNotice: ui.NewSignal(""),
+		schedule:        ui.NewSignal(search.DefaultUpdateSchedule()),
+		scheduleWaiting: ui.NewSignal(false),
+		mediaStatus:     ui.NewSignal(""), mediaNotice: ui.NewSignal(""),
 		speechEnabled: ui.NewSignal(true), videoSpeechEnabled: ui.NewSignal(false),
 		savingMedia: ui.NewSignal(false), compacting: ui.NewSignal(false),
 		names: ui.NewSignal(""), content: ui.NewSignal(""), vectors: ui.NewSignal(""),
@@ -665,6 +677,8 @@ func (a *client) start() {
 	} else if auto {
 		a.toggleModel(!embedding.Installed(a.models))
 	}
+	sched := a.index.UpdateSchedule()
+	a.schedule.Set(sched)
 	a.scope, err = a.index.Scope(a.ctx)
 	if err != nil {
 		a.notice.Set(err.Error())
@@ -682,6 +696,11 @@ func (a *client) start() {
 	if totals, err := a.index.Totals(a.ctx); err == nil {
 		a.totals.Set(totals)
 		hasExisting = totals.Entries > 0
+	}
+	a.restartScheduler()
+	if sched.Enabled && !sched.Contains(a.currentTime()) {
+		a.pauseForSchedule()
+		return
 	}
 	a.startScan(hasExisting)
 }

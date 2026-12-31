@@ -1,12 +1,14 @@
 package main
 
 import (
+	"archive/zip"
 	"context"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -281,6 +283,352 @@ func TestFolderPickerContentFilter(t *testing.T) {
 	click("保存范围")
 	if !idx.ContentFilter().Equal(search.ContentFilter{Rules: []search.ExtRule{{Ext: ".log", MaxBytes: 1024}}}) {
 		t.Fatalf("expected updated filter after chip removal, got %+v", idx.ContentFilter())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Error(u)
+	}
+}
+
+func writeTestZip(t *testing.T, path string, entries map[string]string) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for name, content := range entries {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFolderPickerCustomDirectories(t *testing.T) {
+	root, folders, idx := folderFixture(t)
+	if err := idx.SetAutoModel(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := idx.SetScope(t.Context(), search.Scope{"": false}); err != nil {
+		t.Fatal(err)
+	}
+	customDir := filepath.Join(root, "CustomWork")
+	if err := os.Mkdir(customDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(customDir, "spec.md"), []byte("自定义目录令牌"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	launch := func() (*client, *ui.Tester) {
+		a := newClient(t.Context(), idx, "", t.TempDir(), func() ([]string, error) { return []string{root}, nil })
+		a.folders = folders
+		a.pickFolders = func() ([]string, error) { return []string{customDir}, nil }
+		tt := ui.NewTester(a.view, 980, 660)
+		tt.SetReduceMotion(true)
+		settle(a, tt)
+		return a, tt
+	}
+	a, tt := launch()
+	defer tt.Close()
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("click %q failed: %v\ntexts: %v", label, err, tt.Texts())
+		}
+		settle(a, tt)
+	}
+
+	click("索引范围")
+	click("添加目录")
+	if !tt.HasText("CustomWork") {
+		t.Fatalf("expected added custom directory CustomWork, got %v", tt.Texts())
+	}
+	click("保存范围")
+	if a.choosing.Peek() {
+		t.Fatalf("expected picker closed after saving custom folder, got %v", tt.Texts())
+	}
+	if !a.scope.Includes(customDir) {
+		t.Fatalf("expected customDir included in scope, got %v", a.scope)
+	}
+	for q, want := range map[string]int{"自定义目录令牌": 1, "其他位置": 0} {
+		if hits, err := idx.Search(t.Context(), q, ""); err != nil || len(hits) != want {
+			t.Fatalf("query %q got %d (%v), want %d", q, len(hits), err, want)
+		}
+	}
+
+	// Reopen and verify CustomWork is restored and can be removed.
+	click("索引范围")
+	if !tt.HasText("CustomWork") {
+		t.Fatalf("expected CustomWork persisted in picker, got %v", tt.Texts())
+	}
+	click("移除目录 CustomWork")
+	if tt.HasText("CustomWork") {
+		t.Fatalf("expected CustomWork removed from list, got %v", tt.Texts())
+	}
+	click("保存范围")
+	if a.scope.Includes(customDir) {
+		t.Fatalf("expected customDir removed from scope, got %v", a.scope)
+	}
+	for q, want := range map[string]int{"自定义目录令牌": 0, "spec.md": 1} {
+		if hits, err := idx.Search(t.Context(), q, ""); err != nil || len(hits) != want {
+			t.Fatalf("after removal query %q got %d (%v), want %d", q, len(hits), err, want)
+		}
+	}
+
+	// Symlinked custom directory resolves to canonical target and indexes content.
+	realTarget := filepath.Join(root, "RealTarget")
+	linkDir := filepath.Join(root, "LinkTarget")
+	if err := os.Mkdir(realTarget, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(realTarget, "linked.md"), []byte("软链接目录令牌"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realTarget, linkDir); err != nil {
+		t.Fatal(err)
+	}
+	a.pickFolders = func() ([]string, error) { return []string{linkDir}, nil }
+	click("索引范围")
+	click("添加目录")
+	click("保存范围")
+	if !a.scope.Includes(realTarget) {
+		t.Fatalf("expected symlink target %q included in scope, got %v", realTarget, a.scope)
+	}
+	if hits, err := idx.Search(t.Context(), "软链接目录令牌", ""); err != nil || len(hits) != 1 {
+		t.Fatalf("expected symlinked folder content indexed, got %v %v", hits, err)
+	}
+
+	// Adding then removing a parent of standard folders preserves standard folder scope entries.
+	a.pickFolders = func() ([]string, error) { return []string{root}, nil }
+	click("索引范围")
+	click("全不选")
+	click("Documents")
+	click("添加目录")
+	if !tt.HasText(filepath.Base(root)) {
+		t.Fatalf("expected parent dir %q added, got %v", filepath.Base(root), tt.Texts())
+	}
+	click("移除目录 " + filepath.Base(root))
+	if !a.scopeDraft.draft.Peek().Includes(folders[0]) {
+		t.Fatalf("expected standard folder Documents preserved after removing parent, got %v", a.scopeDraft.draft.Peek())
+	}
+	click("返回")
+
+	// Closing the picker while the OS folder dialog is pending still resets pickingFolders.
+	unblock := make(chan struct{})
+	a.pickFolders = func() ([]string, error) {
+		<-unblock
+		return []string{customDir}, nil
+	}
+	click("索引范围")
+	if err := tt.Click("添加目录"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.pickingFolders {
+		t.Fatal("expected pickingFolders=true while dialog pending")
+	}
+	if err := tt.Click("返回"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	close(unblock)
+	settle(a, tt)
+	if a.pickingFolders {
+		t.Fatal("expected pickingFolders reset after picker unmounted")
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Error(u)
+	}
+}
+
+func TestFolderPickerIncludeFileTypes(t *testing.T) {
+	root, folders, idx := folderFixture(t)
+	if err := idx.SetAutoModel(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := idx.SetScope(t.Context(), search.Scope{"": true}); err != nil {
+		t.Fatal(err)
+	}
+	writeTestZip(t, filepath.Join(folders[0], "doc.docx"), map[string]string{
+		"word/document.xml": `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>办公Word令牌</w:t></w:r></w:p></w:body></w:document>`,
+	})
+	writeTestZip(t, filepath.Join(folders[0], "book.xlsx"), map[string]string{
+		"xl/worksheets/sheet1.xml": `<?xml version="1.0"?><worksheet><sheetData><row><c t="inlineStr"><is><t>办公Excel令牌</t></is></c></row></sheetData></worksheet>`,
+	})
+	writeTestZip(t, filepath.Join(folders[0], "deck.pptx"), map[string]string{
+		"ppt/slides/slide1.xml": `<?xml version="1.0"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>办公PPT令牌</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+	})
+	if err := os.WriteFile(filepath.Join(folders[0], "plain.txt"), []byte("忽略TXT令牌"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folders[0], "data.json"), []byte(`{"k":"忽略JSON令牌"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClient(t.Context(), idx, "", t.TempDir(), func() ([]string, error) { return []string{root}, nil })
+	a.folders = folders
+	tt := ui.NewTester(a.view, 980, 660)
+	defer tt.Close()
+	tt.SetReduceMotion(true)
+	settle(a, tt)
+
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("click %q failed: %v\ntexts: %v", label, err, tt.Texts())
+		}
+		settle(a, tt)
+	}
+
+	click("索引范围")
+	click("索引过滤")
+	click("仅索引指定类型")
+	// Empty include list must fail validation and keep picker open.
+	click("保存范围")
+	if !a.choosing.Peek() || !tt.HasText("请至少选择一种要索引的文件类型，或切换为排除模式") {
+		t.Fatalf("expected empty include validation error, got %v", tt.Texts())
+	}
+	click("Word")
+	click("Excel")
+	click("PPT")
+	click("保存范围")
+	if a.choosing.Peek() {
+		t.Fatalf("expected picker closed after saving include mode, got %v", tt.Texts())
+	}
+	for q, want := range map[string]int{
+		"办公Word令牌":  1,
+		"办公Excel令牌": 1,
+		"办公PPT令牌":   1,
+		"忽略TXT令牌":   0,
+		"plain.txt": 1,
+		"忽略JSON令牌":  0,
+		"data.json": 1,
+	} {
+		if hits, err := idx.Search(t.Context(), q, ""); err != nil || len(hits) != want {
+			t.Fatalf("query %q got %d (%v), want %d", q, len(hits), err, want)
+		}
+	}
+	click("索引范围")
+	click("索引过滤")
+	if _, ok := tt.AccessByRole(ui.RoleButton, "移除类型 .docx"); !ok {
+		t.Fatalf("expected restored .docx chip, got %v", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "移除类型 .xlsx"); !ok {
+		t.Fatalf("expected restored .xlsx chip, got %v", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "移除类型 .pptx"); !ok {
+		t.Fatalf("expected restored .pptx chip, got %v", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Error(u)
+	}
+}
+
+func TestFolderPickerUpdateSchedule(t *testing.T) {
+	root, folders, idx := folderFixture(t)
+	if err := idx.SetAutoModel(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := idx.SetScope(t.Context(), search.Scope{"": true}); err != nil {
+		t.Fatal(err)
+	}
+	var current atomic.Pointer[time.Time]
+	setTime := func(ts time.Time) { current.Store(&ts) }
+	setTime(time.Date(2026, 12, 31, 14, 0, 0, 0, time.Local))
+	ctx, cancel := context.WithCancel(t.Context())
+	a := newClient(ctx, idx, "", t.TempDir(), func() ([]string, error) { return []string{root}, nil })
+	a.folders = folders
+	a.now = func() time.Time { return *current.Load() }
+	defer func() {
+		a.stopSchedulerLoop()
+		cancel()
+		a.workers.Wait()
+	}()
+	tt := ui.NewTester(a.view, 980, 660)
+	defer tt.Close()
+	tt.SetReduceMotion(true)
+	settle(a, tt)
+
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("click %q failed: %v\ntexts: %v", label, err, tt.Texts())
+		}
+		settle(a, tt)
+	}
+
+	click("索引范围")
+	click("计划更新")
+	click("计划时段更新")
+	click("夜间 22:00 - 06:00")
+	click("保存范围")
+	if a.choosing.Peek() {
+		t.Fatalf("expected picker closed after saving schedule, got %v", tt.Texts())
+	}
+	if !a.scheduleWaiting.Peek() || !a.paused.Peek() || !strings.Contains(a.shortStatus(), "22:00") {
+		t.Fatalf("expected waiting for schedule outside window: waiting=%v paused=%v status=%q",
+			a.scheduleWaiting.Peek(), a.paused.Peek(), a.shortStatus())
+	}
+	wantSched := search.UpdateSchedule{Enabled: true, StartMinute: 22 * 60, EndMinute: 6 * 60}
+	if got := idx.UpdateSchedule(); got != wantSched {
+		t.Fatalf("persisted schedule = %+v, want %+v", got, wantSched)
+	}
+
+	// Manual refresh outside the window runs once and returns to waiting.
+	a.refresh()
+	settle(a, tt)
+	if !a.scheduleWaiting.Peek() || !a.paused.Peek() {
+		t.Fatalf("expected manual refresh outside window to return to waiting: waiting=%v paused=%v",
+			a.scheduleWaiting.Peek(), a.paused.Peek())
+	}
+
+	// Saving a scope/filter change outside the window must keep drives populated and update totals.
+	click("索引范围")
+	click("索引过滤")
+	click("快捷过滤 .json")
+	click("保存范围")
+	if len(a.drives.Peek()) == 0 {
+		t.Fatal("expected drives to stay populated after saving scope outside schedule window")
+	}
+	if !a.scheduleWaiting.Peek() || !a.paused.Peek() {
+		t.Fatalf("expected still waiting after saving scope outside window: waiting=%v paused=%v",
+			a.scheduleWaiting.Peek(), a.paused.Peek())
+	}
+
+	// Explicit manual pause outside the window must not be overwritten by evaluateSchedule.
+	a.pause()
+	a.evaluateSchedule()
+	if !a.userPaused || a.scheduleWaiting.Peek() {
+		t.Fatalf("expected evaluateSchedule to respect userPaused outside window: userPaused=%v waiting=%v",
+			a.userPaused, a.scheduleWaiting.Peek())
+	}
+	a.userPaused = false
+
+	// Entering the window starts automatic sync.
+	setTime(time.Date(2026, 12, 31, 23, 0, 0, 0, time.Local))
+	a.evaluateSchedule()
+	settle(a, tt)
+	if a.scheduleWaiting.Peek() || a.paused.Peek() {
+		t.Fatalf("expected active sync inside schedule window: waiting=%v paused=%v",
+			a.scheduleWaiting.Peek(), a.paused.Peek())
+	}
+
+	// Leaving the window pauses again.
+	setTime(time.Date(2027, 1, 1, 7, 0, 0, 0, time.Local))
+	a.evaluateSchedule()
+	tt.Frame()
+	if !a.scheduleWaiting.Peek() || !a.paused.Peek() {
+		t.Fatalf("expected paused after leaving schedule window: waiting=%v paused=%v",
+			a.scheduleWaiting.Peek(), a.paused.Peek())
 	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Error(u)
