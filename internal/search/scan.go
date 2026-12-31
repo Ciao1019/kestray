@@ -805,6 +805,47 @@ func (x *Index) Extract(ctx context.Context, report func(Progress)) (Progress, e
 	}
 }
 
+// ValidateCustomScopeDir resolves symlinks and rejects only hard-excluded
+// paths (system trees, secrets, .git, app bundles, and volume roots).
+// Unsaved dot-folders or user-container subdirectories are allowed so users
+// can explicitly opt them into content indexing.
+func (x *Index) ValidateCustomScopeDir(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "", errors.New("文件夹路径无效")
+	}
+	clean := filepath.Clean(raw)
+	if !filepath.IsAbs(clean) {
+		return "", fmt.Errorf("文件夹路径无效：%s", raw)
+	}
+	canon, err := filepath.EvalSymlinks(clean)
+	if err != nil {
+		return "", fmt.Errorf("无法访问文件夹：%s", clean)
+	}
+	canon = filepath.Clean(canon)
+	info, err := os.Lstat(canon)
+	if err != nil || !info.IsDir() {
+		return "", fmt.Errorf("无法访问文件夹：%s", clean)
+	}
+	if extract.Placeholder(info) {
+		return "", fmt.Errorf("云端占位目录暂不支持添加：%s", filepath.Base(canon))
+	}
+	if filepath.Dir(canon) == canon {
+		return "", errors.New("请勾选「其他本机位置」或选择具体的子文件夹")
+	}
+	for cur := canon; !x.isRoot(cur); {
+		name := strings.ToLower(filepath.Base(cur))
+		parent := filepath.Dir(cur)
+		if x.excluded(cur, name, true) || strings.HasSuffix(name, ".app") || isVolumeRootSystemDir(parent, name) {
+			return "", fmt.Errorf("该目录属于系统或索引数据目录，无法添加：%s", filepath.Base(cur))
+		}
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return canon, nil
+}
+
 // IgnoreChange reports whether path or any ancestor below its indexed root is excluded.
 func (x *Index) IgnoreChange(path string) bool {
 	includeDeps := x.DependencyNames()

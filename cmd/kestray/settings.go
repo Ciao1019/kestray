@@ -49,8 +49,6 @@ func (a *client) shortStatus() string {
 	switch {
 	case a.loading.Get() != "":
 		return "正在准备语义搜索"
-	case a.paused.Get():
-		return "索引已暂停"
 	case a.names.Get() != "":
 		return "正在扫描文件"
 	case a.content.Get() != "":
@@ -59,6 +57,12 @@ func (a *client) shortStatus() string {
 		return "正在整理语义搜索"
 	case a.mediaStatus.Get() != "":
 		return "正在识别图片和音视频"
+	case a.scheduleWaiting.Get():
+		return "计划更新 · " + a.schedule.Get().WindowLabel()
+	case a.paused.Get():
+		return "索引已暂停"
+	case a.schedule.Get().Enabled:
+		return "计划时段同步中"
 	}
 	return "自动同步中"
 }

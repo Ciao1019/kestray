@@ -21,11 +21,25 @@ type ExtRule struct {
 	MaxBytes int64
 }
 
+const (
+	FilterModeExclude = "exclude"
+	FilterModeInclude = "include"
+)
+
 // ContentFilter restricts full-text, OCR, media transcription, and semantic
 // indexing while keeping matching files searchable by filename.
 type ContentFilter struct {
-	Rules    []ExtRule
-	MaxBytes int64
+	Mode        string
+	Rules       []ExtRule
+	IncludeExts []string
+	MaxBytes    int64
+}
+
+func (f ContentFilter) EffectiveMode() string {
+	if strings.EqualFold(strings.TrimSpace(f.Mode), FilterModeInclude) {
+		return FilterModeInclude
+	}
+	return FilterModeExclude
 }
 
 func parsePositiveByteSize(raw string) (int64, error) {
@@ -207,10 +221,60 @@ func FormatExtRules(rules []ExtRule) string {
 	return strings.Join(parts, ", ")
 }
 
+// ParseIncludeExts parses comma/space-separated extensions for whitelist mode.
+// Extensions are normalized with a leading dot, deduplicated, and sorted.
+func ParseIncludeExts(raw string) ([]string, error) {
+	replacer := strings.NewReplacer("，", ",", "；", ";")
+	s := replacer.Replace(raw)
+	tokens := strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == ';' || unicode.IsSpace(r)
+	})
+	if len(tokens) == 0 {
+		return nil, nil
+	}
+	seen := make(map[string]bool, len(tokens))
+	out := make([]string, 0, len(tokens))
+	for _, tok := range tokens {
+		ext, ok := normalizeFilterExt(tok)
+		if !ok {
+			return nil, fmt.Errorf("文件类型扩展名无效：%s（示例：.docx, .xlsx, .pptx）", tok)
+		}
+		if !seen[ext] {
+			seen[ext] = true
+			out = append(out, ext)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// FormatIncludeExts formats normalized include extensions for display and storage.
+func FormatIncludeExts(exts []string) string {
+	if len(exts) == 0 {
+		return ""
+	}
+	return strings.Join(exts, ", ")
+}
+
 func (f ContentFilter) Normalized() ContentFilter {
 	var out ContentFilter
+	if f.EffectiveMode() == FilterModeInclude {
+		out.Mode = FilterModeInclude
+	}
 	if f.MaxBytes > 0 {
 		out.MaxBytes = f.MaxBytes
+	}
+	if len(f.IncludeExts) > 0 {
+		seen := make(map[string]bool, len(f.IncludeExts))
+		for _, raw := range f.IncludeExts {
+			ext, ok := normalizeFilterExt(raw)
+			if !ok || seen[ext] {
+				continue
+			}
+			seen[ext] = true
+			out.IncludeExts = append(out.IncludeExts, ext)
+		}
+		slices.Sort(out.IncludeExts)
 	}
 	if len(f.Rules) == 0 {
 		return out
@@ -249,18 +313,28 @@ func (f ContentFilter) Normalized() ContentFilter {
 }
 
 func (f ContentFilter) IsZero() bool {
-	return f.MaxBytes <= 0 && len(f.Rules) == 0
+	return f.EffectiveMode() == FilterModeExclude && f.MaxBytes <= 0 && len(f.Rules) == 0
 }
 
 func (f ContentFilter) Equal(other ContentFilter) bool {
 	a := f.Normalized()
 	b := other.Normalized()
-	return a.MaxBytes == b.MaxBytes && slices.Equal(a.Rules, b.Rules)
+	if a.Mode != b.Mode || a.MaxBytes != b.MaxBytes {
+		return false
+	}
+	if a.EffectiveMode() == FilterModeInclude {
+		return slices.Equal(a.IncludeExts, b.IncludeExts)
+	}
+	return slices.Equal(a.Rules, b.Rules)
 }
 
 func (f ContentFilter) Excludes(path string, size int64) bool {
 	if f.MaxBytes > 0 && size > f.MaxBytes {
 		return true
+	}
+	if f.EffectiveMode() == FilterModeInclude {
+		ext := strings.ToLower(filepath.Ext(path))
+		return !slices.Contains(f.IncludeExts, ext)
 	}
 	if len(f.Rules) > 0 {
 		ext := strings.ToLower(filepath.Ext(path))
@@ -273,20 +347,42 @@ func (f ContentFilter) Excludes(path string, size int64) bool {
 	return false
 }
 
+func writeContentFilter(ctx context.Context, tx *sql.Tx, filter ContentFilter) error {
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_mode',?)`, filter.Mode); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_exts',?)`, FormatExtRules(filter.Rules)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_include_exts',?)`, FormatIncludeExts(filter.IncludeExts)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_max_bytes',?)`, strconv.FormatInt(filter.MaxBytes, 10)); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (x *Index) loadContentFilter(ctx context.Context) (ContentFilter, error) {
 	if err := x.ensureSettings(ctx); err != nil {
 		return ContentFilter{}, err
 	}
-	var rawExts, rawMax string
+	var rawMode, rawExts, rawInclude, rawMax string
 	err := x.db.QueryRowContext(ctx, `SELECT
+		coalesce((SELECT value FROM settings WHERE key='content_filter_mode'),''),
 		coalesce((SELECT value FROM settings WHERE key='content_filter_exts'),''),
-		coalesce((SELECT value FROM settings WHERE key='content_filter_max_bytes'),'0')`).Scan(&rawExts, &rawMax)
+		coalesce((SELECT value FROM settings WHERE key='content_filter_include_exts'),''),
+		coalesce((SELECT value FROM settings WHERE key='content_filter_max_bytes'),'0')`).Scan(&rawMode, &rawExts, &rawInclude, &rawMax)
 	if err != nil {
 		return ContentFilter{}, err
 	}
 	var f ContentFilter
+	f.Mode = rawMode
 	if rules, err := ParseExtRules(rawExts); err == nil {
 		f.Rules = rules
+	}
+	if exts, err := ParseIncludeExts(rawInclude); err == nil {
+		f.IncludeExts = exts
 	}
 	if v, err := strconv.ParseInt(strings.TrimSpace(rawMax), 10, 64); err == nil && v > 0 {
 		f.MaxBytes = v
@@ -314,10 +410,7 @@ func (x *Index) SetContentFilter(ctx context.Context, filter ContentFilter) erro
 		return err
 	}
 	err = x.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_exts',?)`, FormatExtRules(filter.Rules)); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_max_bytes',?)`, strconv.FormatInt(filter.MaxBytes, 10)); err != nil {
+		if err := writeContentFilter(ctx, tx, filter); err != nil {
 			return err
 		}
 		if filter.IsZero() {

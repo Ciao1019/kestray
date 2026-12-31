@@ -296,6 +296,9 @@ func (a *client) ovChartCard(c *ui.Context) {
 		).Children(func() {
 			settingIcon(iconDatabase, 14)
 			ui.Text(func() string {
+				if a.scheduleWaiting.Get() {
+					return "已启用计划更新（" + a.schedule.Get().WindowLabel() + "）· 非计划时段暂停后台索引，已有索引仍可随时搜索"
+				}
 				if a.paused.Get() {
 					return "索引已暂停 · 点击上方继续索引以恢复自动同步"
 				}
@@ -563,7 +566,12 @@ func (a *client) ovProcessingSection(c *ui.Context) {
 				ui.Button("暂停索引").Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.pause)
 			}, func() {
 				ui.Show(a.paused.Get, func() {
-					ui.Button("继续索引").Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.refresh)
+					ui.Button(func() string {
+						if a.scheduleWaiting.Get() {
+							return "立即更新"
+						}
+						return "继续索引"
+					}).Style(ovPillBtn, s.When(narrow, ovPillBtnSm)).OnClick(a.refresh)
 				})
 			})
 		})
@@ -841,6 +849,17 @@ func (a *client) maintenanceActions() {
 		}, func() {
 			ui.Button("立即刷新").Style(stButton).Disabled(a.working).OnClick(a.refresh)
 		})
+		if a.folders != nil || a.desktop {
+			settingRow(iconClock, "索引更新计划", func() string {
+				sched := a.schedule.Get()
+				if sched.Enabled {
+					return "已开启计划更新 · 每天 " + sched.WindowLabel() + " 自动更新"
+				}
+				return "当前为实时自动更新，可在「索引范围 › 计划更新」中指定更新时间段"
+			}, func() {
+				ui.Button("设置计划").Style(stButton).OnClick(func() { a.openScopeTab("schedule") })
+			})
+		}
 		if a.index != nil {
 			settingRow(iconDatabase, "清理索引空间", func() string { return "清理旧记录，释放多余的硬盘空间" }, func() {
 				ui.Button(func() string {

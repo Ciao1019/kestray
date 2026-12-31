@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 
 	"kestray/internal/extract"
@@ -106,6 +105,14 @@ func (s Scope) Mixed(dir string) bool {
 	return false
 }
 
+// PathInside reports whether path is equal to or nested inside dir.
+func PathInside(dir, path string) bool {
+	if dir == "" || path == "" {
+		return false
+	}
+	return inside(filepath.Clean(dir), filepath.Clean(path))
+}
+
 // Changing a parent replaces its exceptions, including collapsed children.
 // The "other locations" switch leaves the individual top-level choices alone.
 func (s Scope) With(dir string, on bool) Scope {
@@ -121,6 +128,22 @@ func (s Scope) With(dir string, on bool) Scope {
 		}
 	}
 	next[scopeKey(dir)] = on
+	return next
+}
+
+// Without removes an explicit scope entry and any nested exceptions under it.
+func (s Scope) Without(dir string) Scope {
+	next := maps.Clone(s)
+	if dir == "" || next == nil {
+		return next
+	}
+	key := scopeKey(dir)
+	delete(next, key)
+	for path := range next {
+		if path != "" && inside(key, path) {
+			delete(next, path)
+		}
+	}
 	return next
 }
 
@@ -186,10 +209,7 @@ func (x *Index) SetScopeConfig(ctx context.Context, scope Scope, dependencyNames
 		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO preferences VALUES('dependency_names',?)", dependencyNames); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_exts',?)`, FormatExtRules(filter.Rules)); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO settings(key,value) VALUES('content_filter_max_bytes',?)`, strconv.FormatInt(filter.MaxBytes, 10)); err != nil {
+		if err := writeContentFilter(ctx, tx, filter); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM content_scope"); err != nil {

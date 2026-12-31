@@ -1,8 +1,10 @@
 package search
 
 import (
+	"archive/zip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -174,4 +176,108 @@ func TestContentFilterPerExtAndGlobalSizeAndPersistence(t *testing.T) {
 	if !y.ContentFilter().Equal(filter) {
 		t.Fatalf("filter lost on restart: got %+v want %+v", y.ContentFilter(), filter)
 	}
+}
+
+func writeZipFile(t *testing.T, path string, entries map[string]string) {
+	t.Helper()
+	f, err := os.Create(path)
+	check(t, err)
+	zw := zip.NewWriter(f)
+	for name, content := range entries {
+		w, err := zw.Create(name)
+		check(t, err)
+		_, err = w.Write([]byte(content))
+		check(t, err)
+	}
+	check(t, zw.Close())
+	check(t, f.Close())
+}
+
+func TestContentFilterIncludeMode(t *testing.T) {
+	exts, err := ParseIncludeExts("DOCX, .xlsx；pptx .docx\n.MD")
+	check(t, err)
+	wantExts := []string{".docx", ".md", ".pptx", ".xlsx"}
+	if !slices.Equal(exts, wantExts) {
+		t.Fatalf("ParseIncludeExts got %v want %v", exts, wantExts)
+	}
+	if empty, err := ParseIncludeExts(" , ； "); err != nil || len(empty) != 0 {
+		t.Fatalf("expected empty include exts, got %v %v", empty, err)
+	}
+	for _, bad := range []string{".123", "docx>10MB", "invalid!"} {
+		if _, err := ParseIncludeExts(bad); err == nil {
+			t.Fatalf("expected error for %q", bad)
+		}
+	}
+	if got := FormatIncludeExts(exts); got != ".docx, .md, .pptx, .xlsx" {
+		t.Fatalf("FormatIncludeExts got %q", got)
+	}
+
+	inc := ContentFilter{Mode: FilterModeInclude, IncludeExts: []string{".docx", ".xlsx", ".pptx"}, MaxBytes: 10 << 20}
+	if inc.IsZero() {
+		t.Fatal("include mode must not report IsZero")
+	}
+	exA := ContentFilter{Mode: FilterModeExclude, Rules: []ExtRule{{Ext: ".json"}}, IncludeExts: []string{".docx"}}
+	exB := ContentFilter{Mode: FilterModeExclude, Rules: []ExtRule{{Ext: ".json"}}, IncludeExts: []string{".pptx"}}
+	if !exA.Equal(exB) {
+		t.Fatal("exclude mode Equal must ignore inactive IncludeExts")
+	}
+	inA := ContentFilter{Mode: FilterModeInclude, Rules: []ExtRule{{Ext: ".json"}}, IncludeExts: []string{".docx"}}
+	inB := ContentFilter{Mode: FilterModeInclude, Rules: []ExtRule{{Ext: ".log"}}, IncludeExts: []string{".docx"}}
+	if !inA.Equal(inB) {
+		t.Fatal("include mode Equal must ignore inactive Rules")
+	}
+	if inc.Excludes("/a/doc.DOCX", 100) || inc.Excludes("/a/book.xlsx", 100) || inc.Excludes("/a/deck.pptx", 100) {
+		t.Fatal("expected office docs included")
+	}
+	if !inc.Excludes("/a/note.md", 100) || !inc.Excludes("/a/doc.docx", (10<<20)+1) {
+		t.Fatal("expected non-whitelisted or oversized files excluded")
+	}
+
+	ctx := t.Context()
+	x, root := tempIndex(t)
+	writeZipFile(t, filepath.Join(root, "report.docx"), map[string]string{
+		"word/document.xml": `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Word专属令牌</w:t></w:r></w:p></w:body></w:document>`,
+	})
+	writeZipFile(t, filepath.Join(root, "sheet.xlsx"), map[string]string{
+		"xl/worksheets/sheet1.xml": `<?xml version="1.0"?><worksheet><sheetData><row><c t="inlineStr"><is><t>Excel专属令牌</t></is></c></row></sheetData></worksheet>`,
+	})
+	writeZipFile(t, filepath.Join(root, "slides.pptx"), map[string]string{
+		"ppt/slides/slide1.xml": `<?xml version="1.0"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>PPT专属令牌</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+	})
+	check(t, os.WriteFile(filepath.Join(root, "notes.txt"), []byte("TXT专属令牌"), 0600))
+	check(t, os.WriteFile(filepath.Join(root, "data.json"), []byte(`{"k":"JSON专属令牌"}`), 0600))
+
+	// First scan all files without filter.
+	_, err = scan(ctx, x)
+	check(t, err)
+	matches(t, x, "TXT专属令牌", "", 1)
+	matches(t, x, "Word专属令牌", "", 1)
+
+	// Switch to include mode keeping only Word/Excel/PPT; TXT and JSON must drop immediately.
+	officeOnly := ContentFilter{Mode: FilterModeInclude, IncludeExts: []string{".docx", ".xlsx", ".pptx"}}
+	check(t, x.SetScopeConfig(ctx, Scope{"": true}, false, officeOnly))
+	matches(t, x, "Word专属令牌", "", 1)
+	matches(t, x, "Excel专属令牌", "", 1)
+	matches(t, x, "PPT专属令牌", "", 1)
+	matches(t, x, "TXT专属令牌", "", 0)
+	matches(t, x, "JSON专属令牌", "", 0)
+	matches(t, x, "notes.txt", "", 1)
+	matches(t, x, "data.json", "", 1)
+
+	// Persistence across reopen.
+	check(t, x.Close())
+	y, err := Open(x.private)
+	check(t, err)
+	defer y.Close()
+	if !y.ContentFilter().Equal(officeOnly) {
+		t.Fatalf("include filter lost on restart: got %+v want %+v", y.ContentFilter(), officeOnly)
+	}
+
+	// Adding .txt re-promotes it on next scan.
+	withTxt := ContentFilter{Mode: FilterModeInclude, IncludeExts: []string{".docx", ".xlsx", ".pptx", ".txt"}}
+	check(t, y.SetContentFilter(ctx, withTxt))
+	_, err = scan(ctx, y)
+	check(t, err)
+	matches(t, y, "TXT专属令牌", "", 1)
+	matches(t, y, "JSON专属令牌", "", 0)
 }

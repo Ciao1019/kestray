@@ -251,8 +251,13 @@ func (a *client) navItem(p settingsPage, side *settingsSidebar) {
 							n++
 						}
 					}
+					for _, path := range customScopeFolders(a.scope, a.folders) {
+						if a.scope.Includes(path) || a.scope.Mixed(path) {
+							n++
+						}
+					}
 					return formatIntComma(n)
-				}).Style(stNumber).Tooltip("已选的常用目录")
+				}).Style(stNumber).Tooltip("已选的索引目录")
 			case "ai":
 				ui.Text(func() string { return formatIntComma(a.enabledServices()) }).Style(stNumber,
 					s.When(func() bool { return a.enabledServices() > 0 }, s.FontWeight(s.Medium), s.TextColor(stBlue))).Tooltip("已开启的搜索与识别功能数")

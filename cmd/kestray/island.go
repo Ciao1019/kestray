@@ -111,7 +111,7 @@ func (a *client) islandSearchOpenPeek() bool {
 	return islandSupported && a.hasIslandHost() && a.islandEnabled.Peek() && a.islandExpanded.Peek()
 }
 
-func (a *client) islandStateFrom(dropOver bool, loading string, dl int64, names, content, vectors, media string, totals search.Totals, paused, semanticOn, speechOn, ocrOn bool) islandSnapshot {
+func (a *client) islandStateFrom(dropOver bool, loading string, dl int64, names, content, vectors, media string, totals search.Totals, paused, scheduleWaiting, semanticOn, speechOn, ocrOn bool) islandSnapshot {
 	if dropOver {
 		return islandSnapshot{
 			kind:     islandDrop,
@@ -158,7 +158,7 @@ func (a *client) islandStateFrom(dropOver bool, loading string, dl int64, names,
 			return islandSnapshot{kind: islandWorking, label: "识别中", progress: -1, accent: islandOrange}
 		}
 	}
-	if paused {
+	if paused && !scheduleWaiting {
 		return islandSnapshot{kind: islandPaused, label: "已暂停", progress: -1, accent: islandAmber}
 	}
 	return islandSnapshot{kind: islandIdle, progress: -1, accent: qaRanDot}
@@ -175,6 +175,7 @@ func (a *client) islandState() islandSnapshot {
 		a.mediaStatus.Get(),
 		a.totals.Get(),
 		a.paused.Get(),
+		a.scheduleWaiting.Get(),
 		a.server.Get() != nil,
 		a.speechEnabled.Get(),
 		a.ocr.Get(),
@@ -192,6 +193,7 @@ func (a *client) islandStatePeek() islandSnapshot {
 		a.mediaStatus.Peek(),
 		a.totals.Peek(),
 		a.paused.Peek(),
+		a.scheduleWaiting.Peek(),
 		a.server.Peek() != nil,
 		a.speechEnabled.Peek(),
 		a.ocr.Peek(),

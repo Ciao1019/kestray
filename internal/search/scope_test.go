@@ -29,6 +29,19 @@ func TestScopeRules(t *testing.T) {
 	if s.Mixed(docs) || s.Includes(sub) || !s.Includes(pics) {
 		t.Fatal(s)
 	}
+	if !PathInside(docs, docs) || !PathInside(docs, sub) || PathInside(sub, sub+"2") || PathInside("", docs) || PathInside(docs, "") {
+		t.Fatal("unexpected PathInside result")
+	}
+	s = s.With(docs, true).With(sub, false).Without(docs)
+	if _, ok := s[scopeKey(docs)]; ok {
+		t.Fatal("expected docs removed", s)
+	}
+	if _, ok := s[scopeKey(sub)]; ok {
+		t.Fatal("expected nested sub removed", s)
+	}
+	if !s.Includes(pics) {
+		t.Fatal("expected unrelated pics preserved", s)
+	}
 }
 
 func TestScopeRemovesOldContentAndPendingWork(t *testing.T) {
@@ -118,5 +131,35 @@ func TestScopeAppliesToLiveChanges(t *testing.T) {
 	matches(t, x, "new.md", "", 2)
 	if h := matches(t, x, "增量更新", "", 1)[0]; filepath.Dir(h.Path) != child {
 		t.Fatal(h)
+	}
+}
+
+func TestValidateCustomScopeDir(t *testing.T) {
+	x, root := tempIndex(t)
+	realDir := filepath.Join(root, "real")
+	dotDir := filepath.Join(root, ".notes")
+	gitDir := filepath.Join(root, ".git")
+	linkDir := filepath.Join(root, "link")
+	check(t, os.Mkdir(realDir, 0700))
+	check(t, os.Mkdir(dotDir, 0700))
+	check(t, os.Mkdir(gitDir, 0700))
+	check(t, os.Symlink(realDir, linkDir))
+
+	got, err := x.ValidateCustomScopeDir(linkDir)
+	check(t, err)
+	if got != realDir {
+		t.Fatalf("expected symlink resolved to %q, got %q", realDir, got)
+	}
+	gotDot, err := x.ValidateCustomScopeDir(dotDir)
+	check(t, err)
+	if gotDot != dotDir {
+		t.Fatalf("expected unsaved dot-folder allowed, got %q", gotDot)
+	}
+	if _, err := x.ValidateCustomScopeDir(gitDir); err == nil {
+		t.Fatal("expected .git directory rejected")
+	}
+	fsRoot := filepath.VolumeName(root) + string(filepath.Separator)
+	if _, err := x.ValidateCustomScopeDir(fsRoot); err == nil {
+		t.Fatalf("expected filesystem root %q rejected", fsRoot)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -20,8 +21,53 @@ import (
 type folderNode struct {
 	path, label string
 	started     bool
+	custom      bool
 	status      *ui.Signal[string]
 	children    *ui.Signal[[]*folderNode]
+}
+
+func customScopeFolders(scope search.Scope, standard []string) []string {
+	if len(scope) == 0 {
+		return nil
+	}
+	var candidates []string
+	for path := range scope {
+		if path == "" {
+			continue
+		}
+		clean := filepath.Clean(path)
+		covered := false
+		for _, std := range standard {
+			if search.PathInside(std, clean) {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			candidates = append(candidates, clean)
+		}
+	}
+	slices.SortFunc(candidates, func(a, b string) int {
+		if len(a) != len(b) {
+			return len(a) - len(b)
+		}
+		return strings.Compare(a, b)
+	})
+	var kept []string
+	for _, path := range candidates {
+		nested := false
+		for _, parent := range kept {
+			if search.PathInside(parent, path) {
+				nested = true
+				break
+			}
+		}
+		if !nested {
+			kept = append(kept, path)
+		}
+	}
+	slices.Sort(kept)
+	return kept
 }
 
 func newFolderNode(path string) *folderNode {
@@ -39,28 +85,38 @@ func newFolderNode(path string) *folderNode {
 }
 
 type folderPicker struct {
-	app *client
-	ctx context.Context
+	app          *client
+	ctx          context.Context
+	nodeCache    map[string]*folderNode
+	roots        *ui.Signal[[]*folderNode]
+	rebuildRoots func()
 	*folderDraft
 }
 
 // Keep unsaved choices across settings navigation. File readers
 // remain scoped to the mounted picker and stop when it disappears.
 type folderDraft struct {
-	draft        *ui.Signal[search.Scope]
-	dependencies *ui.Signal[bool]
-	tab          *ui.Signal[string]
-	rules        *ui.Signal[[]search.ExtRule]
-	maxBytes     *ui.Signal[int64]
-	customSize   *ui.Signal[bool]
-	customNum    *ui.Signal[string]
-	customUnit   *ui.Signal[string]
-	addExt       *ui.Signal[string]
-	addHasSize   *ui.Signal[bool]
-	addSizeNum   *ui.Signal[string]
-	addSizeUnit  *ui.Signal[string]
-	saving       *ui.Signal[bool]
-	problem      *ui.Signal[string]
+	draft         *ui.Signal[search.Scope]
+	customFolders *ui.Signal[[]string]
+	dependencies  *ui.Signal[bool]
+	tab           *ui.Signal[string]
+	filterMode    *ui.Signal[string]
+	rules         *ui.Signal[[]search.ExtRule]
+	includeExts   *ui.Signal[[]string]
+	addIncludeExt *ui.Signal[string]
+	maxBytes      *ui.Signal[int64]
+	customSize    *ui.Signal[bool]
+	customNum     *ui.Signal[string]
+	customUnit    *ui.Signal[string]
+	addExt        *ui.Signal[string]
+	addHasSize    *ui.Signal[bool]
+	addSizeNum    *ui.Signal[string]
+	addSizeUnit   *ui.Signal[string]
+	schedEnabled  *ui.Signal[bool]
+	schedStart    *ui.Signal[string]
+	schedEnd      *ui.Signal[string]
+	saving        *ui.Signal[bool]
+	problem       *ui.Signal[string]
 }
 
 func (p *folderPicker) load(n *folderNode) {
@@ -92,6 +148,163 @@ func (p *folderPicker) load(n *folderNode) {
 	})
 }
 
+func (p *folderPicker) allDisplayedFolders() []string {
+	out := make([]string, 0, len(p.app.folders)+len(p.customFolders.Peek()))
+	out = append(out, p.app.folders...)
+	out = append(out, p.customFolders.Peek()...)
+	return out
+}
+
+func (p *folderPicker) chooseCustomFolders() {
+	a := p.app
+	if a.pickingFolders || p.saving.Peek() {
+		return
+	}
+	picker := a.pickFolders
+	if picker == nil {
+		if !a.desktop {
+			return
+		}
+		picker = func() ([]string, error) {
+			return mygo.Dialog.Open(mygo.OpenDialogOptions{
+				Parent:      a.settingsWin,
+				Title:       "添加自定义索引文件夹",
+				ButtonLabel: "添加",
+				Directory:   true,
+				Multiple:    true,
+			})
+		}
+	}
+	a.pickingFolders = true
+	a.workers.Go(func() {
+		paths, err := picker()
+		a.uiPost(func() {
+			a.pickingFolders = false
+			if p.ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				p.problem.Set("选择文件夹失败 · " + err.Error())
+				return
+			}
+			if len(paths) > 0 {
+				p.addCustomFolders(paths)
+			}
+		})
+	})
+}
+
+func (p *folderPicker) addCustomFolders(paths []string) {
+	p.clearProblem()
+	custom := slices.Clone(p.customFolders.Peek())
+	scope := p.draft.Peek()
+	changed := false
+	for _, raw := range paths {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		var clean string
+		if p.app.index != nil {
+			validated, err := p.app.index.ValidateCustomScopeDir(raw)
+			if err != nil {
+				p.problem.Set(err.Error())
+				continue
+			}
+			clean = validated
+		} else {
+			c := filepath.Clean(raw)
+			if !filepath.IsAbs(c) {
+				p.problem.Set("文件夹路径无效：" + raw)
+				continue
+			}
+			canon, err := filepath.EvalSymlinks(c)
+			if err != nil {
+				p.problem.Set("无法访问文件夹：" + c)
+				continue
+			}
+			info, err := os.Lstat(canon)
+			if err != nil || !info.IsDir() {
+				p.problem.Set("无法访问文件夹：" + c)
+				continue
+			}
+			clean = filepath.Clean(canon)
+		}
+		inStandard := false
+		for _, std := range p.app.folders {
+			if search.PathInside(std, clean) {
+				inStandard = true
+				break
+			}
+		}
+		if inStandard {
+			scope = scope.With(clean, true)
+			changed = true
+			continue
+		}
+		covered := false
+		nextCustom := make([]string, 0, len(custom)+1)
+		for _, existing := range custom {
+			if search.PathInside(existing, clean) {
+				covered = true
+				nextCustom = append(nextCustom, existing)
+				continue
+			}
+			if search.PathInside(clean, existing) {
+				continue
+			}
+			nextCustom = append(nextCustom, existing)
+		}
+		if covered {
+			scope = scope.With(clean, true)
+			changed = true
+			continue
+		}
+		nextCustom = append(nextCustom, clean)
+		slices.Sort(nextCustom)
+		custom = nextCustom
+		scope = scope.With(clean, true)
+		changed = true
+	}
+	if changed {
+		p.draft.Set(scope)
+		p.customFolders.Set(custom)
+		if p.rebuildRoots != nil {
+			p.rebuildRoots()
+		}
+		for _, path := range custom {
+			if n := p.nodeCache[path]; n != nil {
+				p.load(n)
+			}
+		}
+	}
+}
+
+func (p *folderPicker) removeCustomFolder(path string) {
+	if p.saving.Peek() {
+		return
+	}
+	p.clearProblem()
+	cur := p.customFolders.Peek()
+	next := make([]string, 0, len(cur))
+	for _, existing := range cur {
+		if existing != path {
+			next = append(next, existing)
+		}
+	}
+	p.customFolders.Set(next)
+	before := p.draft.Peek()
+	nextDraft := before.Without(path)
+	for _, std := range p.app.folders {
+		if search.PathInside(path, std) {
+			nextDraft = nextDraft.With(std, before.Includes(std))
+		}
+	}
+	p.draft.Set(nextDraft)
+	if p.rebuildRoots != nil {
+		p.rebuildRoots()
+	}
+}
+
 func (p *folderPicker) save() {
 	a := p.app
 	if a.index == nil {
@@ -103,10 +316,24 @@ func (p *folderPicker) save() {
 	if p.saving.Peek() {
 		return
 	}
-	if strings.TrimSpace(p.addExt.Peek()) != "" {
-		p.addRule()
-		if p.problem.Peek() != "" {
+	mode := p.filterMode.Peek()
+	if mode == search.FilterModeInclude {
+		if strings.TrimSpace(p.addIncludeExt.Peek()) != "" {
+			p.addIncludeRule()
+			if p.problem.Peek() != "" {
+				return
+			}
+		}
+		if len(p.includeExts.Peek()) == 0 {
+			p.problem.Set("请至少选择一种要索引的文件类型，或切换为排除模式")
 			return
+		}
+	} else {
+		if strings.TrimSpace(p.addExt.Peek()) != "" {
+			p.addRule()
+			if p.problem.Peek() != "" {
+				return
+			}
 		}
 	}
 	var maxBytes int64
@@ -124,31 +351,97 @@ func (p *folderPicker) save() {
 		maxBytes = p.maxBytes.Peek()
 	}
 	filter := (search.ContentFilter{
-		Rules:    slices.Clone(p.rules.Peek()),
-		MaxBytes: maxBytes,
+		Mode:        mode,
+		Rules:       slices.Clone(p.rules.Peek()),
+		IncludeExts: slices.Clone(p.includeExts.Peek()),
+		MaxBytes:    maxBytes,
 	}).Normalized()
-	if maps.Equal(scope, a.scope) && include == a.index.DependencyNames() && filter.Equal(a.index.ContentFilter()) {
+
+	nextSched := a.index.UpdateSchedule()
+	startMin, err := search.ParseClockTime(p.schedStart.Peek())
+	if err != nil {
+		if p.schedEnabled.Peek() {
+			p.problem.Set("开始时间无效：" + err.Error())
+			return
+		}
+		startMin = nextSched.StartMinute
+	}
+	endMin, err := search.ParseClockTime(p.schedEnd.Peek())
+	if err != nil {
+		if p.schedEnabled.Peek() {
+			p.problem.Set("结束时间无效：" + err.Error())
+			return
+		}
+		endMin = nextSched.EndMinute
+	}
+	nextSched = search.UpdateSchedule{
+		Enabled:     p.schedEnabled.Peek(),
+		StartMinute: startMin,
+		EndMinute:   endMin,
+	}
+	if err := nextSched.Validate(); err != nil {
+		p.problem.Set(err.Error())
+		return
+	}
+	nextSched = nextSched.Normalized()
+
+	scopeChanged := !maps.Equal(scope, a.scope) || include != a.index.DependencyNames() || !filter.Equal(a.index.ContentFilter())
+	schedChanged := nextSched != a.index.UpdateSchedule()
+	if !scopeChanged && !schedChanged {
 		a.choosing.Set(false)
 		return
 	}
+	wasPaused := a.paused.Peek()
+	wasScheduleWaiting := a.scheduleWaiting.Peek()
 	p.saving.Set(true)
 	a.savingScope = true
 	p.problem.Set("")
-	a.pause()
-	// An old result may contain text from a folder that was just removed.
-	a.drives.Set(nil)
-	a.requestSearch()
+	a.stopWork()
+	a.paused.Set(true)
+	if scopeChanged {
+		// An old result may contain text from a folder that was just removed.
+		a.drives.Set(nil)
+		a.requestSearch()
+	}
 	a.workers.Go(func() {
-		err := a.index.SetScopeConfig(a.ctx, scope, include, filter)
+		var saveErr error
+		scopeSaved := false
+		if scopeChanged {
+			saveErr = a.index.SetScopeConfig(a.ctx, scope, include, filter)
+			if saveErr == nil {
+				scopeSaved = true
+			}
+			a.publishDrives(a.ctx, true)
+		}
+		if saveErr == nil && schedChanged {
+			saveErr = a.index.SetUpdateSchedule(a.ctx, nextSched)
+		}
 		a.post(a.ctx, func() {
 			a.savingScope = false
 			p.saving.Set(false)
-			if err != nil {
-				p.problem.Set("保存失败 · " + err.Error())
+			if scopeSaved {
+				a.scope = scope
+			}
+			if saveErr != nil {
+				p.problem.Set("保存失败 · " + saveErr.Error())
+				if wasScheduleWaiting {
+					a.pauseForSchedule()
+				} else if !wasPaused {
+					a.refresh()
+				}
 				return
 			}
-			a.scope = scope
+			a.schedule.Set(nextSched)
 			a.choosing.Set(false)
+			a.restartScheduler()
+			if nextSched.Enabled && !nextSched.Contains(a.currentTime()) {
+				a.pauseForSchedule()
+				a.toast("设置已保存，将在计划时段自动更新索引")
+				return
+			}
+			a.scheduleWaiting.Set(false)
+			a.userPaused = false
+			a.manualOverride = false
 			a.refresh()
 		})
 	})
@@ -158,6 +451,11 @@ func (a *client) folderPicker() {
 	c := ui.Current()
 	ctx, cancel := context.WithCancel(a.ctx)
 	ui.OnCleanup(cancel)
+	initialTab := "dirs"
+	if a.pendingScopeTab != "" {
+		initialTab = a.pendingScopeTab
+		a.pendingScopeTab = ""
+	}
 	initial := a.scope.WithFolders(a.folders)
 	if a.scope == nil {
 		initial = search.Scope{"": false}
@@ -165,39 +463,72 @@ func (a *client) folderPicker() {
 			initial = initial.With(path, true)
 		}
 	}
+	customInit := customScopeFolders(a.scope, a.folders)
 	depInit := false
+	filterModeInit := search.FilterModeExclude
 	var rulesInit []search.ExtRule
+	var includeInit []string
 	var maxInit int64
-	customInit := false
+	customInitSize := false
 	customNumInit := ""
 	customUnitInit := "MB"
+	schedInit := a.schedule.Peek()
 	if a.index != nil {
 		depInit = a.index.DependencyNames()
 		f := a.index.ContentFilter()
+		filterModeInit = f.EffectiveMode()
 		rulesInit = slices.Clone(f.Rules)
+		includeInit = slices.Clone(f.IncludeExts)
 		if isPresetSizeLimit(f.MaxBytes) {
 			maxInit = f.MaxBytes
 		} else {
-			customInit = true
+			customInitSize = true
 			customNumInit, customUnitInit = splitSizeNumberUnit(f.MaxBytes)
 		}
+		schedInit = a.index.UpdateSchedule()
 	}
 	if a.scopeDraft == nil {
 		a.scopeDraft = &folderDraft{
-			draft: ui.NewSignalFunc(initial, nil), dependencies: ui.NewSignal(depInit),
-			tab: ui.NewSignal("dirs"), rules: ui.NewSignalFunc(rulesInit, nil),
-			maxBytes: ui.NewSignal(maxInit), customSize: ui.NewSignal(customInit),
+			draft: ui.NewSignalFunc(initial, nil), customFolders: ui.NewSignalFunc(customInit, nil),
+			dependencies:  ui.NewSignal(depInit),
+			tab:           ui.NewSignal(initialTab),
+			filterMode:    ui.NewSignal(filterModeInit),
+			rules:         ui.NewSignalFunc(rulesInit, nil),
+			includeExts:   ui.NewSignalFunc(includeInit, nil),
+			addIncludeExt: ui.NewSignal(""),
+			maxBytes:      ui.NewSignal(maxInit), customSize: ui.NewSignal(customInitSize),
 			customNum: ui.NewSignal(customNumInit), customUnit: ui.NewSignal(customUnitInit),
 			addExt: ui.NewSignal(""), addHasSize: ui.NewSignal(false),
 			addSizeNum: ui.NewSignal(""), addSizeUnit: ui.NewSignal("MB"),
-			saving: ui.NewSignal(false), problem: ui.NewSignal(""),
+			schedEnabled: ui.NewSignal(schedInit.Enabled),
+			schedStart:   ui.NewSignal(search.FormatClockTime(schedInit.StartMinute)),
+			schedEnd:     ui.NewSignal(search.FormatClockTime(schedInit.EndMinute)),
+			saving:       ui.NewSignal(false), problem: ui.NewSignal(""),
 		}
+	} else if initialTab != "dirs" {
+		a.scopeDraft.tab.Set(initialTab)
 	}
-	p := &folderPicker{app: a, ctx: ctx, folderDraft: a.scopeDraft}
-	roots := make([]*folderNode, 0, len(a.folders)+1)
-	for _, path := range a.folders {
+	p := &folderPicker{
+		app:         a,
+		ctx:         ctx,
+		nodeCache:   make(map[string]*folderNode),
+		roots:       ui.NewSignalFunc[[]*folderNode](nil, nil),
+		folderDraft: a.scopeDraft,
+	}
+	getNode := func(path string, isCustom bool) *folderNode {
+		if existing, ok := p.nodeCache[path]; ok {
+			existing.custom = isCustom
+			return existing
+		}
 		n := newFolderNode(path)
-		roots = append(roots, n)
+		n.custom = isCustom
+		p.nodeCache[path] = n
+		return n
+	}
+	var stdNodes []*folderNode
+	for _, path := range a.folders {
+		n := getNode(path, false)
+		stdNodes = append(stdNodes, n)
 		if a.access == nil {
 			p.load(n)
 		} else {
@@ -209,13 +540,30 @@ func (a *client) folderPicker() {
 	if a.access != nil {
 		ui.Watch(a.access.granted, func(granted, _ bool) {
 			if granted {
-				for _, n := range roots {
+				for _, n := range stdNodes {
 					p.load(n)
 				}
 			}
 		})
 	}
-	roots = append(roots, newFolderNode(""))
+	otherNode := getNode("", false)
+	p.rebuildRoots = func() {
+		customPaths := p.customFolders.Peek()
+		list := make([]*folderNode, 0, len(stdNodes)+len(customPaths)+1)
+		list = append(list, stdNodes...)
+		for _, path := range customPaths {
+			n := getNode(path, true)
+			list = append(list, n)
+			if !n.started && a.access == nil {
+				p.load(n)
+			} else if !n.started && a.access != nil {
+				n.status.Set("展开查看")
+			}
+		}
+		list = append(list, otherNode)
+		p.roots.Set(list)
+	}
+	p.rebuildRoots()
 	first := a.scope == nil
 	back := func() {
 		if !first && !p.saving.Peek() {
@@ -237,14 +585,14 @@ func (a *client) folderPicker() {
 		fill, s.Align(s.Center),
 		s.PaddingTop(31), s.PaddingBottom(24), s.PaddingLeft(gutter), s.PaddingRight(gutter),
 		s.When(func() bool { return first }, s.Justify(s.Center), s.PaddingTop(8)),
-		s.When(func() bool { return !first && p.tab.Get() == "filter" }, s.PaddingTop(20), s.PaddingBottom(16)),
+		s.When(func() bool { return !first && p.tab.Get() != "dirs" }, s.PaddingTop(20), s.PaddingBottom(16)),
 		s.When(small, s.PaddingTop(10), s.PaddingBottom(14)),
 	).Children(func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.MaxWidth(maxW),
 			s.When(func() bool { return !first }, s.Grow(1), s.Height(0)),
 			s.When(tight, s.Grow(1), s.Height(0)),
-			s.Gap(20), s.When(func() bool { return !first && p.tab.Get() == "filter" }, s.Gap(12)), s.When(small, s.Gap(12)),
+			s.Gap(20), s.When(func() bool { return !first && p.tab.Get() != "dirs" }, s.Gap(12)), s.When(small, s.Gap(12)),
 		).Children(func() {
 			if first {
 				ui.Column().Style(s.Gap(8)).Children(func() {
@@ -260,7 +608,7 @@ func (a *client) folderPicker() {
 				})
 				a.pickerModel()
 			} else {
-				pageHeader("索引范围", "所有文件名都能直接搜。勾选文件夹后可同时搜索正文、图片文字和音视频内容。")
+				pageHeader("索引范围", "自定义索引目录、文件类型与计划更新时段；未纳入内容索引的文件仍可搜文件名。")
 				p.scopeTabs()
 			}
 
@@ -272,24 +620,31 @@ func (a *client) folderPicker() {
 				).Children(func() {
 					ui.Row().Style(line, s.Gap(2), s.NoShrink(true), s.MinHeight(24)).Children(func() {
 						ui.Text("索引目录").Role(ui.RoleHeading).Style(flex, stSection, s.When(small, s.FontSize(16)))
+						if a.desktop || a.pickFolders != nil {
+							ui.ButtonBase().Label("添加目录").Disabled(p.saving).OnClick(p.chooseCustomFolders).
+								Style(stLink, line, s.Height(22), s.Gap(4), s.FontSize(12)).Children(func() {
+								ui.Icon(iconFolderPlus).Style(s.FontSize(13), s.NoShrink(true))
+								ui.Text("添加目录").Style(s.NoWrap(true))
+							})
+						}
 						for _, opt := range []struct {
 							label string
 							on    bool
 						}{{"全选", true}, {"全不选", false}} {
 							o := opt
 							ui.Button(o.label).Style(stLink, s.Height(22), s.FontSize(12)).Disabled(p.saving).OnClick(func() {
-								p.draft.Set(search.Scope{"": o.on}.WithFolders(a.folders))
+								p.draft.Set(search.Scope{"": o.on}.WithFolders(p.allDisplayedFolders()))
 							})
 						}
 					})
-					treeH := float32(len(roots)*folderRowHeight + 2)
+					treeH := func() float32 { return float32(len(p.roots.Get())*folderRowHeight + 2) }
 					ui.Column().Style(
 						s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0), s.BorderColor(stHair),
 						s.Height(treeH), s.MaxHeight(360), s.MinHeight(98), s.When(small, s.MinHeight(48)),
 						s.When(func() bool { return !first }, s.Grow(1), s.Height(0), s.MaxHeight(10000)),
 						s.When(tight, s.Grow(1), s.Height(0), s.MaxHeight(10000)),
 					).Children(func() {
-						tree := ui.TreeBase(roots, func(n *folderNode) *folderNode { return n },
+						tree := ui.TreeBase(p.roots, func(n *folderNode) *folderNode { return n },
 							func(n *folderNode) []*folderNode { return n.children.Get() }, p.row)
 						tree.Select(ui.NewSignal[*folderNode](nil)).SelectionColor(s.Transparent)
 						tree.OnActivate(func(n *folderNode) {
@@ -308,8 +663,12 @@ func (a *client) folderPicker() {
 							Tooltip("包含代码依赖（如 node_modules）和软件缓存里的文件，平时一般不用开。").Disabled(p.saving)
 					})
 				})
-			}, func() {
+			})
+			ui.Show(func() bool { return !first && p.tab.Get() == "filter" }, func() {
 				p.filterPanel(small)
+			})
+			ui.Show(func() bool { return !first && p.tab.Get() == "schedule" }, func() {
+				p.schedulePanel(small)
 			})
 
 			ui.Row().Style(line, s.Gap(10), s.NoShrink(true)).Children(func() {
@@ -432,6 +791,17 @@ func (p *folderPicker) row(n *folderNode, row ui.TreeRow) {
 			}, func() {
 				ui.Text(n.status).Style(s.FontSize(12), s.FontFeatures(`"tnum"`), s.TextColor(stFaint), s.NoWrap(true), s.NoShrink(true))
 			})
+			if n.custom {
+				ui.Button("").Label("移除目录 "+n.label).Tooltip("移除自定义目录").Style(
+					s.Width(22), s.Height(22), s.Padding(0), s.Radius(6), s.BorderWidth(0), s.NoShrink(true),
+					s.Background(s.Transparent), s.TextColor(stFaint),
+					s.Hover(s.Background(stFill), s.TextColor(stInk)),
+				).Disabled(p.saving).OnClick(func() {
+					p.removeCustomFolder(n.path)
+				}).Children(func() {
+					ui.Icon(iconX).Style(s.FontSize(13))
+				})
+			}
 			if row.HasChildren() {
 				ui.Button("").Label("展开或收起 "+n.label).Style(
 					s.Width(22), s.Height(22), s.Padding(0), s.Radius(6), s.BorderWidth(0), s.NoShrink(true),

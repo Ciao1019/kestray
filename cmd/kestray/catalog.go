@@ -32,7 +32,7 @@ func (a *client) post(ctx context.Context, fn func()) {
 	})
 }
 
-func (a *client) pause() {
+func (a *client) stopWork() {
 	if a.stopCatalog != nil {
 		a.stopCatalog()
 	}
@@ -46,12 +46,26 @@ func (a *client) pause() {
 	a.names.Set("")
 	a.content.Set("")
 	a.vectors.Set("")
-	a.paused.Set(true)
 	a.contentAgain, a.encodeAgain, a.syncing = false, false, false
 	a.changed = make(map[change]bool)
 }
 
+func (a *client) pause() {
+	a.stopWork()
+	a.paused.Set(true)
+	a.userPaused = true
+	a.manualOverride = false
+	a.scheduleWaiting.Set(false)
+}
+
 func (a *client) refresh() {
+	a.userPaused = false
+	a.scheduleWaiting.Set(false)
+	if sched := a.schedule.Peek(); sched.Enabled && !sched.Contains(a.currentTime()) {
+		a.manualOverride = true
+	} else {
+		a.manualOverride = false
+	}
 	a.startScan(false)
 }
 
@@ -72,7 +86,7 @@ func (a *client) startScan(silent bool) {
 		a.toast("请先保存索引范围")
 		return
 	}
-	a.pause()
+	a.stopWork()
 	a.paused.Set(false)
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.catalog, a.stopCatalog = ctx, cancel
@@ -97,6 +111,7 @@ func (a *client) startScan(silent bool) {
 				a.silentScan = false
 				a.names.Set("")
 				a.notice.Set(err.Error())
+				a.maybeFinishManualOverride()
 			})
 			return
 		}
@@ -135,6 +150,7 @@ func (a *client) startScan(silent bool) {
 			if p.Updated > 0 && a.popupExpandedPeek() {
 				a.updateResults(true)
 			}
+			a.maybeFinishManualOverride()
 		})
 	})
 }
@@ -271,6 +287,7 @@ func (a *client) extract() {
 					a.extract()
 				}
 			}
+			a.maybeFinishManualOverride()
 		})
 	})
 }
@@ -388,6 +405,7 @@ func (a *client) indexMedia() {
 					a.indexMedia()
 				}
 			}
+			a.maybeFinishManualOverride()
 		})
 	})
 }
@@ -425,6 +443,7 @@ func (a *client) encode() {
 					a.encode()
 				}
 			}
+			a.maybeFinishManualOverride()
 		})
 	})
 }
@@ -569,6 +588,7 @@ func (a *client) syncChanges() {
 				a.extract()
 			}
 			a.syncChanges()
+			a.maybeFinishManualOverride()
 		})
 	})
 }

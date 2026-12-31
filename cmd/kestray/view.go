@@ -72,6 +72,10 @@ func (a *client) working() bool {
 	return a.names.Get() != "" || a.content.Get() != "" || a.vectors.Get() != "" || a.mediaStatus.Get() != ""
 }
 
+func (a *client) workingPeek() bool {
+	return a.scanningNames || a.syncing || a.names.Peek() != "" || a.content.Peek() != "" || a.vectors.Peek() != "" || a.mediaStatus.Peek() != ""
+}
+
 // view renders the settings and indexing window.
 func (a *client) view() { a.settingsView() }
 
@@ -97,6 +101,14 @@ func (a *client) selectSection(id string) {
 	}
 	a.choosing.Set(false)
 	a.settingsTab.Set(id)
+}
+
+func (a *client) openScopeTab(tab string) {
+	a.pendingScopeTab = tab
+	if a.scopeDraft != nil {
+		a.scopeDraft.tab.Set(tab)
+	}
+	a.selectSection("scope")
 }
 
 func (a *client) refreshLabel() string {
